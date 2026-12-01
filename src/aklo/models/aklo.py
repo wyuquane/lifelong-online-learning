@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -82,6 +83,40 @@ class AKLO:
         self.lambda_ = float(self.config.get("lambda", 0.001))
         self.delta_alpha = float(self.config.get("delta_alpha", 0.001))
         self.meta_loss = str(self.config.get("meta_loss", "squared"))
+        self.epsilon_horizon_scale = float(
+            self.config.get("epsilon_horizon_scale", 1.0)
+        )
+        self.theorem_schedule = bool(
+            self.config.get("theorem_schedule", False)
+        )
+        self.theorem_lambda = bool(
+            self.config.get("theorem_lambda", self.theorem_schedule)
+        )
+        self.theorem_eta = bool(
+            self.config.get("theorem_eta", self.theorem_schedule)
+        )
+        self.lipschitz = float(self.config.get("lipschitz", 1.0))
+        self.radius = (
+            None
+            if self.config.get("R") is None
+            else float(self.config.get("R"))
+        )
+        self.project_radius = (
+            None
+            if self.config.get("project_radius") is None
+            else float(self.config.get("project_radius"))
+        )
+        self.eta_schedule = str(self.config.get("eta_schedule", "constant"))
+        if self.theorem_schedule or self.theorem_lambda or self.theorem_eta:
+            # The theorem's projection radius is the R in its bound; the
+            # gradient step then uses eta_i = 1 / (i * lambda).
+            if self.radius is None:
+                raise ValueError("theorem schedule requires a radius R")
+            if self.radius <= 0.0 or self.lipschitz <= 0.0:
+                raise ValueError("R and lipschitz must be positive")
+            self.project_radius = self.radius
+        if self.theorem_schedule or self.theorem_eta:
+            self.eta_schedule = "inverse"
 
         self.snapshots: list[LinearSnapshot] = []
         self.task_snapshots: list[AKLOSnapshotPredictor] = []
@@ -93,6 +128,10 @@ class AKLO:
         self.task_index = 0
         self.current_task_id: str | None = None
         self.current_category: str | None = None
+        self.schedule_n = 0
+        self.effective_lambda = self.lambda_
+        self.last_meta_predict_seconds = 0.0
+        self.restarts = 0
         self._snapshot_matrix: np.ndarray | None = None
 
     def _matrix(self) -> np.ndarray:
@@ -160,11 +199,32 @@ class AKLO:
         self.task_index = int(task_index)
         self.current_task_id = task_id
         self.current_category = category
+        self.schedule_n = max(
+            1, int(round(self.epsilon_horizon_scale * float(n_samples)))
+        )
+        self.alpha_sum = self._alpha_sum(self.schedule_n)
+        self.effective_lambda = self.lambda_
+        eta_value = self.eta
+        eta_schedule = self.eta_schedule
+        if self.theorem_schedule or self.theorem_lambda:
+            horizon = float(self.schedule_n)
+            self.effective_lambda = (self.lipschitz / float(self.radius)) * math.sqrt(
+                (math.log(horizon) + 1.0) / horizon
+            )
+        if self.theorem_schedule or self.theorem_eta:
+            eta_value = 1.0
+            eta_schedule = "inverse"
         self.current = OnlineLinearModel(
-            self.dim, loss=self.loss, eta=self.eta, lambda_=self.lambda_
+            self.dim,
+            loss=self.loss,
+            eta=eta_value,
+            lambda_=self.effective_lambda,
+            eta_schedule=eta_schedule,
+            project_radius=self.project_radius,
         )
         self.alpha = 1.0
-        self.alpha_sum = self._alpha_sum(n_samples)
+        self.last_meta_predict_seconds = 0.0
+        self.restarts = 0
 
         if self.snapshots:
             # Task 1 uses Algorithm 1. For task t >= 2 the paper uses
@@ -205,7 +265,9 @@ class AKLO:
         current_prediction = self.current.predict(x)
         if self.meta is None:
             return current_prediction
+        start = time.perf_counter()
         meta_prediction = self.meta.predict(x)
+        self.last_meta_predict_seconds += time.perf_counter() - start
         return self.alpha * meta_prediction + (1.0 - self.alpha) * current_prediction
 
     def update(self, x: Any, y: float) -> None:
@@ -289,11 +351,15 @@ class AKLO:
         return {
             "alpha": self.alpha,
             "epsilon": self.epsilon,
+            "epsilon_schedule_n": self.schedule_n,
+            "effective_lambda": self.effective_lambda,
             "kb_size": len(self.snapshots),
             "beta_entropy": self.meta.beta_entropy if self.meta is not None else 0.0,
             "beta_max": self.meta.beta_max if self.meta is not None else 0.0,
             "w_norm": self.current.norm() if self.current is not None else 0.0,
             "n_updates": self.current.n_updates if self.current is not None else 0,
+            "restarts": self.restarts,
+            "meta_predict_seconds": self.last_meta_predict_seconds,
             "task_id": self.current_task_id,
             "category": self.current_category,
         }

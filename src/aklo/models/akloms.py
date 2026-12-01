@@ -18,6 +18,7 @@ paper.
 from __future__ import annotations
 
 import math
+import time
 from typing import Any
 
 import numpy as np
@@ -85,9 +86,12 @@ class AKLOMS(AKLO):
         """Initialize AKLOMS with the cover threshold ``tau`` and empty state."""
         super().__init__(dim, task_type, config, seed)
         self.tau = float(self.config.get("tau", 0.001))
+        self.restart = bool(self.config.get("restart", True))
         self.knowledge_base: list[LinearSnapshot] = []
         self.cover_indices: list[int] = []
         self._knowledge_matrix: np.ndarray | None = None
+        self.last_cover_seconds = 0.0
+        self.additions = 0
 
     # ------------------------------------------------------------------
     # Knowledge-base helpers
@@ -119,15 +123,46 @@ class AKLOMS(AKLO):
             return self._full_knowledge_epsilon()
         return math.sqrt(len(self.cover_indices) / (2.0 * self.alpha_sum))
 
-    def _rebuild_meta(self) -> None:
-        """Rebuild the meta-hypothesis from the current covering set."""
+    def _rebuild_meta(self, preserve: bool = False) -> None:
+        """Rebuild the meta-hypothesis from the current covering set.
+
+        With ``preserve=True`` the cumulative losses of models that were
+        already in the cover are carried over instead of being reset to zero.
+        This implements the no-restart ablation: Algorithm 3 resets ``E`` and
+        ``beta`` every time the cover grows, while the ablation keeps the
+        history and only adds a zero row for each new member.
+        """
+        old_E = None
+        old_snapshots: list[LinearSnapshot] = []
+        if preserve and self.meta is not None:
+            old_E = self.meta.E.copy()
+            old_snapshots = list(self.meta.snapshots)
         cover = self._cover_snapshots()
         self.epsilon = self._epsilon()
         if cover:
             matrix = self._matrix()[self.cover_indices]
-            self.meta = MetaHypothesis(
+            meta = MetaHypothesis(
                 cover, self.epsilon, weights_matrix=matrix, loss=self.meta_loss
             )
+            if old_E is not None:
+                lookup = {
+                    id(snapshot): value
+                    for snapshot, value in zip(old_snapshots, old_E)
+                }
+                for position, snapshot in enumerate(cover):
+                    meta.E[position] = lookup.get(id(snapshot), 0.0)
+                logits = np.nan_to_num(
+                    -meta.epsilon * meta.E, nan=0.0, posinf=0.0, neginf=-1e12
+                )
+                maximum = float(np.max(logits))
+                exponentials = np.exp(logits - maximum)
+                total = float(np.sum(exponentials))
+                meta.beta = (
+                    exponentials / total
+                    if total > 0.0 and np.isfinite(total)
+                    else np.full(len(cover), 1.0 / len(cover))
+                )
+            self.meta = meta
         else:
             self.meta = None
 
@@ -165,6 +200,8 @@ class AKLOMS(AKLO):
         """
         super().start_task(task_index, n_samples, task_id, category)
         self.cover_indices = []
+        self.last_cover_seconds = 0.0
+        self.additions = 0
         if self.knowledge_base:
             if self.tau <= 0.0:
                 # tau = 0 recovers AKLO: use the full knowledge base.
@@ -172,7 +209,7 @@ class AKLOMS(AKLO):
             else:
                 rng = rng_for(self.seed, 500 + int(task_index))
                 self.cover_indices = [int(rng.integers(len(self.knowledge_base)))]
-        self._rebuild_meta()
+        self._rebuild_meta(preserve=False)
 
     def update(self, x: Any, y: float) -> None:
         """Update AKLOMS after one labelled example.
@@ -203,13 +240,17 @@ class AKLOMS(AKLO):
             raise RuntimeError("start_task must be called before update")
 
         if self.tau > 0.0 and self.knowledge_base and self.cover_indices:
+            cover_start = time.perf_counter()
             predictions = _predict_rows(self._matrix(), x)
             additions = _eligible_additions(
                 predictions, self.cover_indices, self.tau
             )
             if additions.size:
                 self.cover_indices.extend(int(index) for index in additions)
-                self._rebuild_meta()
+                self.additions += int(additions.size)
+                self.restarts += 1
+                self._rebuild_meta(preserve=not self.restart)
+            self.last_cover_seconds += time.perf_counter() - cover_start
 
         if self.meta is not None:
             self.meta.update(x, y)
@@ -252,6 +293,8 @@ class AKLOMS(AKLO):
             {
                 "kb_size": len(self.knowledge_base),
                 "cover_size": len(self.cover_indices),
+                "additions": self.additions,
+                "cover_seconds": self.last_cover_seconds,
                 "selected_ratio": (
                     len(self.cover_indices) / len(self.knowledge_base)
                     if self.knowledge_base

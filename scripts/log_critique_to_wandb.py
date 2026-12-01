@@ -152,6 +152,7 @@ def main() -> int:
         manifest[experiment] = {
             "run_id": logger.run_id,
             "run_dir": logger.run_dir,
+            "url": logger.url,
             "n_runs": len(rows),
         }
         print(f"{experiment}: {len(rows)} runs -> {logger.run_id} ({logger.run_dir})")

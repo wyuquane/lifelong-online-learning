@@ -583,10 +583,11 @@ than half of the accuracy; AKLOMS does not compress the knowledge base in its
 useful regime), demonstrates each with the E9–E11 diagnostics, and proposes
 three future directions. The numeric appendix is
 [`reports/critique/results.md`](reports/critique/results.md), the figures are in
-[`reports/critique/figures/`](reports/critique/figures/), and the offline W&B
-run ids are in
-[`reports/critique/wandb_runs.json`](reports/critique/wandb_runs.json). Nothing
-was uploaded to the public W&B project.
+[`reports/critique/figures/`](reports/critique/figures/), and the W&B run ids,
+local directories and URLs are in
+[`reports/critique/wandb_runs.json`](reports/critique/wandb_runs.json). Six
+aggregate runs were synced to the project's W&B server; the local offline
+copies remain under `wandb/offline-run-*`. No commit was made for stage 2.
 
 ## Citation
 

@@ -428,10 +428,10 @@ def build() -> None:
     lines: list[str] = []
     lines.append("# Stage-2 critique: numerical appendix\n")
     lines.append(
-        "Each experiment family is tracked by one W&B offline run; the run ids "
-        "are in `wandb_runs.json`.  The per-configuration JSON records under "
-        "`results/critique/` are the primary record.  Nothing was uploaded to "
-        "the public W&B project.\n"
+        "Each experiment family is tracked by one W&B run; the run ids, local "
+        "directories and URLs are in `wandb_runs.json`.  The six aggregate runs "
+        "were synced to W&B; the per-configuration JSON records under "
+        "`results/critique/` are the primary record.\n"
     )
 
     lines.append("## E9 — theorem surrogate versus deployed error\n")

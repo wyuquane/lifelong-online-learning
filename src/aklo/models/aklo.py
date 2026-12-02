@@ -107,6 +107,13 @@ class AKLO:
             else float(self.config.get("project_radius"))
         )
         self.eta_schedule = str(self.config.get("eta_schedule", "constant"))
+        self.eta_scale = (
+            None
+            if self.config.get("eta_scale") is None
+            else float(self.config.get("eta_scale"))
+        )
+        if self.eta_scale is not None and self.eta_scale <= 0.0:
+            raise ValueError("eta_scale must be positive")
         if self.theorem_schedule or self.theorem_lambda or self.theorem_eta:
             # The theorem's projection radius is the R in its bound; the
             # gradient step then uses eta_i = 1 / (i * lambda).
@@ -221,6 +228,7 @@ class AKLO:
             lambda_=self.effective_lambda,
             eta_schedule=eta_schedule,
             project_radius=self.project_radius,
+            eta_lambda=self.eta_scale,
         )
         self.alpha = 1.0
         self.last_meta_predict_seconds = 0.0
@@ -353,6 +361,7 @@ class AKLO:
             "epsilon": self.epsilon,
             "epsilon_schedule_n": self.schedule_n,
             "effective_lambda": self.effective_lambda,
+            "eta_scale": self.eta_scale if self.eta_scale is not None else 0.0,
             "kb_size": len(self.snapshots),
             "beta_entropy": self.meta.beta_entropy if self.meta is not None else 0.0,
             "beta_max": self.meta.beta_max if self.meta is not None else 0.0,

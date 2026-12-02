@@ -26,9 +26,12 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
 RESULTS = ROOT / "results" / "critique"
 OUTPUT = ROOT / "reports" / "critique"
 FIGURES = OUTPUT / "figures"
+
+from aklo.critique import shapley_values  # noqa: E402
 
 for _stream in (sys.stdout, sys.stderr):
     _reconfigure = getattr(_stream, "reconfigure", None)
@@ -93,6 +96,7 @@ def load_experiment(experiment: str) -> pd.DataFrame:
             "wandb_run_id": summary.get("wandb_run_id"),
             "wandb_run_dir": summary.get("wandb_run_dir"),
             "cover_mismatch": summary.get("cover_mismatch"),
+            "confidence_bins": summary.get("confidence_bins", []),
             "tasks": summary.get("tasks", []),
         }
         for key in METRICS:
@@ -159,7 +163,15 @@ def _save_figure(name: str) -> Path:
     FIGURES.mkdir(parents=True, exist_ok=True)
     path = FIGURES / name
     plt.tight_layout()
-    plt.savefig(path, dpi=220, bbox_inches="tight")
+    try:
+        plt.savefig(path, dpi=220, bbox_inches="tight")
+    except OSError as error:
+        # A previewer can keep an existing PNG open on Windows.  Fall back to
+        # a sibling file instead of aborting the whole report.
+        fallback = path.with_name(f"{path.stem}_new{path.suffix}")
+        plt.savefig(fallback, dpi=220, bbox_inches="tight")
+        print(f"[warn] could not overwrite {path} ({error}); wrote {fallback}")
+        path = fallback
     plt.close()
     return path
 
@@ -215,6 +227,103 @@ def figure_e9(frame: pd.DataFrame) -> list[Path]:
     return paths
 
 
+def figure_e9_scale_syn1(frame: pd.DataFrame) -> list[Path]:
+    """Plot the syn1-only scale comparison used on the poster."""
+    paths: list[Path] = []
+    syn1 = frame[(frame["method"] == "aklo") & (frame["dataset"] == "syn1")]
+    if syn1.empty:
+        return paths
+    grouped = (
+        syn1.groupby("meta_loss", dropna=False)
+        .agg(
+            ace=("ace_mean", "mean"),
+            deployed=("deployed_loss_mean", "mean"),
+            surrogate=("surrogate_mean", "mean"),
+            bound=("bound_per_sample", "mean"),
+        )
+        .reindex(["hinge", "squared"])
+        .dropna(how="all")
+    )
+    if grouped.empty:
+        return paths
+    fig, axis = plt.subplots(figsize=(7.8, 4.5))
+    x = np.arange(len(grouped), dtype=float)
+    width = 0.2
+    containers: dict[str, Any] = {}
+    for offset, column, color, label in (
+        (-1.5, "ace", "#2b6cb0", "ACE"),
+        (-0.5, "deployed", "#38a169", "Mất mát hỗn hợp"),
+        (0.5, "surrogate", "#d69e2e", "Surrogate $CE_t$"),
+        (1.5, "bound", "#c53030", "Bound / mẫu"),
+    ):
+        containers[label] = axis.bar(
+            x + offset * width,
+            grouped[column].to_numpy(dtype=float),
+            width=width,
+            color=color,
+            label=label,
+        )
+    for label, bars in containers.items():
+        for bar in bars:
+            height = float(bar.get_height())
+            if label == "ACE":
+                text = f"{height * 100.0:.1f}%".replace(".", ",")
+            elif height >= 100:
+                text = f"{height:,.0f}".replace(",", ".")
+            else:
+                text = f"{height:.1f}".replace(".", ",")
+            axis.text(
+                bar.get_x() + bar.get_width() / 2.0,
+                height * 1.08,
+                text,
+                ha="center",
+                va="bottom",
+                fontsize=7.5,
+            )
+    axis.set_yscale("log")
+    axis.set_xticks(x)
+    axis.set_xticklabels(
+        ["Hinge" if loss == "hinge" else "Bình phương" for loss in grouped.index],
+        fontsize=11,
+    )
+    axis.set_ylabel("Giá trị mỗi mẫu (thang log)", fontsize=10)
+    axis.set_title(
+        "syn1: định lý chặn surrogate và bound, không chặn ACE",
+        fontsize=12,
+    )
+    axis.grid(axis="y", which="major", alpha=0.25)
+    axis.grid(axis="y", which="minor", alpha=0.08)
+    axis.set_axisbelow(True)
+    if {"hinge", "squared"}.issubset(grouped.index):
+        ratios = syn1.groupby("meta_loss")["bound_over_ace"].mean()
+        squared_text = f"{ratios.loc['squared']:,.0f}".replace(",", ".")
+        hinge_text = f"{ratios.loc['hinge']:.1f}".replace(".", ",")
+        axis.text(
+            0.02,
+            0.97,
+            f"Bound/ACE: {squared_text}× (bình phương)\n"
+            f"{hinge_text}× (hinge)\n"
+            "ACE là tỉ lệ 0–1; nhãn hiển thị %.",
+            transform=axis.transAxes,
+            va="top",
+            fontsize=8.5,
+            color="#4a5568",
+        )
+    handles, labels = axis.get_legend_handles_labels()
+    fig.legend(
+        handles,
+        labels,
+        loc="lower center",
+        ncol=4,
+        frameon=False,
+        fontsize=9,
+        bbox_to_anchor=(0.5, -0.02),
+    )
+    fig.subplots_adjust(left=0.12, right=0.98, bottom=0.2, top=0.9)
+    paths.append(_save_figure("e9_scale_syn1.png"))
+    return paths
+
+
 def figure_e9_scatter(frame: pd.DataFrame) -> list[Path]:
     """Plot per-task ACE against the theorem surrogate for syn1."""
     paths: list[Path] = []
@@ -251,6 +360,658 @@ def figure_e9_scatter(frame: pd.DataFrame) -> list[Path]:
     return paths
 
 
+def _confidence_frame(frame: pd.DataFrame) -> pd.DataFrame:
+    """Flatten per-run confidence-bin summaries into one dataframe."""
+    records: list[dict[str, Any]] = []
+    for _, row in frame.iterrows():
+        bins = row.get("confidence_bins")
+        if not isinstance(bins, list):
+            continue
+        for entry in bins:
+            records.append(
+                {
+                    "dataset": row["dataset"],
+                    "meta_loss": row["meta_loss"],
+                    "seed": row["seed"],
+                    **entry,
+                }
+            )
+    return pd.DataFrame(records)
+
+
+def figure_e9_confidence(frame: pd.DataFrame) -> list[Path]:
+    """Plot ACE and CE against the meta-prediction confidence decile."""
+    paths: list[Path] = []
+    if frame.empty:
+        return paths
+    bins = _confidence_frame(frame)
+    if bins.empty:
+        return paths
+    grouped = (
+        bins.groupby(["dataset", "meta_loss", "bin"], as_index=False)
+        .agg(
+            mean_abs_meta=("mean_abs_meta", "mean"),
+            mean_ace=("mean_ace", "mean"),
+            mean_ce=("mean_ce", "mean"),
+        )
+    )
+    fig, axes = plt.subplots(1, 2, figsize=(10.0, 3.8))
+    colors = {"squared": "#c53030", "hinge": "#2b6cb0"}
+    linestyles = {"syn1": "-", "syn2": "--"}
+    for meta_loss in ("squared", "hinge"):
+        for dataset in ("syn1", "syn2"):
+            part = grouped[
+                (grouped["meta_loss"] == meta_loss)
+                & (grouped["dataset"] == dataset)
+            ].sort_values("bin")
+            if part.empty:
+                continue
+            x = part["bin"].to_numpy(dtype=float) + 1.0
+            label = f"{dataset} / {meta_loss}"
+            axes[0].plot(
+                x,
+                part["mean_ace"] * 100.0,
+                marker="o",
+                color=colors[meta_loss],
+                linestyle=linestyles[dataset],
+                label=label,
+            )
+            axes[1].plot(
+                x,
+                part["mean_ce"],
+                marker="o",
+                color=colors[meta_loss],
+                linestyle=linestyles[dataset],
+                label=label,
+            )
+    axes[0].set_xlabel("decile độ tự tin của siêu dự báo (1 = thấp nhất)")
+    axes[0].set_ylabel("ACE (%)")
+    axes[0].set_title("ACE: giảm trên syn1, phẳng trên syn2 đối kháng")
+    axes[0].grid(alpha=0.25)
+    axes[1].set_xlabel("decile độ tự tin của siêu dự báo (1 = thấp nhất)")
+    axes[1].set_ylabel("CE trung bình (thang log)")
+    axes[1].set_yscale("log")
+    axes[1].set_title("CE: bình phương bùng nổ, hinge tăng nhẹ")
+    axes[1].grid(alpha=0.25)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(
+        handles,
+        labels,
+        loc="upper center",
+        ncol=4,
+        frameon=False,
+        bbox_to_anchor=(0.5, 1.08),
+        fontsize=8,
+    )
+    fig.suptitle("Nghịch lý tự tin: định lý phạt độ lớn, không phạt dấu", y=1.15)
+    fig.subplots_adjust(top=0.82)
+    paths.append(_save_figure("e9_confidence.png"))
+    return paths
+
+
+def _anatomy_frame(frame: pd.DataFrame) -> pd.DataFrame:
+    """Aggregate the bound components per dataset and meta loss."""
+    records: list[dict[str, Any]] = []
+    for (dataset, meta_loss), part in frame.groupby(["dataset", "meta_loss"]):
+        expert, current, regret, bound, ce, ace = [], [], [], [], [], []
+        m = []
+        for tasks in part["tasks"]:
+            if not isinstance(tasks, list):
+                continue
+            for task in tasks:
+                if task.get("bound_proof") is None:
+                    continue
+                expert_value = task.get("expert_term")
+                if expert_value is None:
+                    expert_value = task.get("expert_loss")
+                current_value = task.get("current_term")
+                if current_value is None:
+                    current_value = task.get("current_oracle_loss")
+                regret_value = None
+                if (
+                    task.get("regret_expert") is not None
+                    and task.get("regret_current") is not None
+                ):
+                    regret_value = float(task["regret_expert"]) + float(
+                        task["regret_current"]
+                    )
+                bound_value = task.get("bound_proof")
+                ce_value = task.get("ce")
+                if any(
+                    value is None or not np.isfinite(float(value))
+                    for value in (
+                        expert_value,
+                        current_value,
+                        bound_value,
+                        ce_value,
+                    )
+                ):
+                    continue
+                if regret_value is None or not np.isfinite(float(regret_value)):
+                    regret_value = max(
+                        float(bound_value)
+                        - float(expert_value)
+                        - float(current_value),
+                        0.0,
+                    )
+                expert.append(float(expert_value))
+                current.append(float(current_value))
+                regret.append(float(regret_value))
+                bound.append(float(bound_value))
+                ce.append(float(ce_value))
+                ace.append(float(task["ace"]))
+                m.append(float(task["m"]))
+        if not bound:
+            continue
+        n = float(np.mean(m))
+        expert_mean = float(np.mean(expert))
+        current_mean = float(np.mean(current))
+        bound_mean = float(np.mean(bound))
+        regret_mean = float(np.mean(regret))
+        records.append(
+            {
+                "dataset": dataset,
+                "meta_loss": meta_loss,
+                "expert": expert_mean,
+                "current": current_mean,
+                "regret": regret_mean,
+                "bound": bound_mean,
+                "ce": float(np.mean(ce)),
+                "ace": float(np.mean(ace)),
+                "m": n,
+            }
+        )
+    return pd.DataFrame(records)
+
+
+def figure_e9_anatomy(frame: pd.DataFrame) -> list[Path]:
+    """Plot which oracle term dominates the theorem's bound."""
+    paths: list[Path] = []
+    anatomy = _anatomy_frame(frame)
+    if anatomy.empty:
+        return paths
+    anatomy = anatomy[anatomy["dataset"].isin(["syn1", "syn2"])]
+    if anatomy.empty:
+        return paths
+    order = [
+        ("syn1", "hinge"),
+        ("syn1", "squared"),
+        ("syn2", "hinge"),
+        ("syn2", "squared"),
+    ]
+    anatomy["order"] = anatomy.apply(
+        lambda row: order.index((row["dataset"], row["meta_loss"]))
+        if (row["dataset"], row["meta_loss"]) in order
+        else 99,
+        axis=1,
+    )
+    anatomy = anatomy.sort_values("order")
+    labels = [
+        f"{row.dataset} / {row.meta_loss}" for row in anatomy.itertuples()
+    ]
+    total = anatomy["expert"] + anatomy["current"] + anatomy["regret"]
+    shares = {
+        "expert": anatomy["expert"] / total,
+        "current": anatomy["current"] / total,
+        "regret": anatomy["regret"] / total,
+    }
+    fig, axes = plt.subplots(1, 2, figsize=(11.0, 3.8))
+    colors = {
+        "expert": "#2b6cb0",
+        "current": "#38a169",
+        "regret": "#d69e2e",
+    }
+    left = np.zeros(len(anatomy))
+    for key in ("expert", "current", "regret"):
+        values = shares[key].to_numpy(dtype=float) * 100.0
+        axes[0].barh(
+            labels,
+            values,
+            left=left,
+            color=colors[key],
+            label=key,
+        )
+        left += values
+    for index, row in enumerate(anatomy.itertuples()):
+        axes[0].text(
+            101.0,
+            index,
+            f"expert {shares['expert'].iloc[index] * 100:.2f}%",
+            va="center",
+            fontsize=8,
+        )
+    axes[0].set_xlim(0, 135)
+    axes[0].set_xlabel("tỉ lệ phần trăm của bound")
+    axes[0].set_title("Thành phần bound")
+    axes[0].grid(axis="x", alpha=0.25)
+
+    m = anatomy["m"].to_numpy(dtype=float)
+    series = {
+        "expert oracle / m": anatomy["expert"].to_numpy(dtype=float) / m,
+        "current oracle / m": anatomy["current"].to_numpy(dtype=float) / m,
+        "regret / m": anatomy["regret"].to_numpy(dtype=float) / m,
+        "ACE": anatomy["ace"].to_numpy(dtype=float),
+    }
+    x = np.arange(len(anatomy))
+    width = 0.2
+    for offset, (label, values) in zip(
+        (-1.5, -0.5, 0.5, 1.5), series.items()
+    ):
+        axes[1].bar(
+            x + offset * width,
+            np.maximum(values, 1e-12),
+            width=width,
+            label=label,
+        )
+    axes[1].set_yscale("log")
+    axes[1].set_xticks(x)
+    axes[1].set_xticklabels(labels, rotation=20, ha="right")
+    axes[1].set_ylabel("giá trị mỗi mẫu (log)")
+    axes[1].set_title("Quy mô tuyệt đối")
+    axes[1].legend(frameon=False, fontsize=7)
+    axes[1].grid(axis="y", alpha=0.25)
+    fig.suptitle(
+        "Giải phẫu bound: oracle hay regret chi phối, không phải ACE",
+        y=1.02,
+    )
+    paths.append(_save_figure("e9_anatomy.png"))
+    return paths
+
+
+def _factorial_cells(frame: pd.DataFrame, dataset: str = "syn1") -> pd.DataFrame:
+    """Return one row per factorial cell with mean ACE and bound metrics."""
+    part = frame[frame["dataset"] == dataset].copy()
+    if part.empty:
+        return part
+    part["cell"] = part["extra_cell"]
+    grouped = (
+        part.groupby("cell", as_index=False)
+        .agg(
+            ace=("ace_mean", "mean"),
+            bound=("bound_per_sample", "mean"),
+            coverage=("theory_fraction_ce_le_bound_proof", "mean"),
+            meta_loss=("meta_loss", "first"),
+            P=("extra_P", "first"),
+            L=("extra_L", "first"),
+            H=("extra_H", "first"),
+        )
+    )
+    return grouped
+
+
+def _shapley_table(frame: pd.DataFrame, dataset: str = "syn1") -> tuple[pd.DataFrame, float, float]:
+    """Compute per-seed Shapley values for the four binary factors."""
+    part = frame[
+        (frame["dataset"] == dataset)
+        & (frame["meta_loss"].isin(["squared", "clipped_squared"]))
+    ]
+    rows: list[dict[str, Any]] = []
+    baseline_values: list[float] = []
+    full_values: list[float] = []
+    for seed, group in part.groupby("seed"):
+        values: dict[tuple[int, ...], float] = {}
+        for _, row in group.iterrows():
+            key = (
+                int(bool(row["extra_P"])),
+                int(bool(row["extra_L"])),
+                int(bool(row["extra_H"])),
+                1 if row["meta_loss"] == "clipped_squared" else 0,
+            )
+            values[key] = float(row["ace_mean"])
+        if len(values) != 16:
+            continue
+        phi = shapley_values(values, 4)
+        rows.append(
+            {
+                "seed": seed,
+                "P": phi[0] * 100.0,
+                "L": phi[1] * 100.0,
+                "H": phi[2] * 100.0,
+                "B": phi[3] * 100.0,
+            }
+        )
+        baseline_values.append(values[(0, 0, 0, 0)] * 100.0)
+        full_values.append(values[(1, 1, 1, 1)] * 100.0)
+    return (
+        pd.DataFrame(rows),
+        float(np.mean(baseline_values)) if baseline_values else float("nan"),
+        float(np.mean(full_values)) if full_values else float("nan"),
+    )
+
+
+def figure_e10_shapley(frame: pd.DataFrame) -> list[Path]:
+    """Plot the exact Shapley attribution of the paper-to-theorem ACE gap."""
+    paths: list[Path] = []
+    if frame.empty:
+        return paths
+    table, baseline, full = _shapley_table(frame)
+    if table.empty:
+        return paths
+    factors = ["P", "L", "H", "B"]
+    labels = {
+        "P": "Chiếu R",
+        "L": "λ",
+        "H": "Lịch η",
+        "B": "Loss bị chặn",
+    }
+    means = [table[factor].mean() for factor in factors]
+    errors = [table[factor].std(ddof=1) for factor in factors]
+    fig, axis = plt.subplots(figsize=(7.2, 3.8))
+    x = np.arange(len(factors))
+    axis.bar(
+        x,
+        means,
+        yerr=errors,
+        capsize=4,
+        color=["#2b6cb0", "#805ad5", "#dd6b20", "#38a169"],
+    )
+    axis.axhline(0.0, color="black", linewidth=0.8)
+    axis.set_xticks(x)
+    axis.set_xticklabels([labels[factor] for factor in factors])
+    axis.set_ylabel("Đóng góp vào ACE (điểm %)")
+    axis.set_title(
+        "Shapley: mỗi giả thiết cộng thêm bao nhiêu điểm ACE (syn1)"
+    )
+    axis.grid(axis="y", alpha=0.25)
+    for index, value in enumerate(means):
+        axis.text(
+            index + 0.43,
+            value,
+            f"{value:+.1f}",
+            ha="left",
+            va="center",
+            fontsize=9,
+        )
+    axis.set_xlim(-0.55, 3.95)
+    axis.text(
+        0.02,
+        0.95,
+        f"Baseline {baseline:.1f}% → theorem {full:.1f}%\n"
+        f"Tổng 4 Shapley = {full - baseline:+.1f} điểm",
+        transform=axis.transAxes,
+        va="top",
+        fontsize=8,
+    )
+    part = frame[frame["dataset"] == "syn1"]
+    pivot = part.pivot_table(
+        index=["extra_P", "extra_L", "extra_H", "seed"],
+        columns="meta_loss",
+        values="ace_mean",
+    ).reset_index()
+    if {"hinge", "squared"}.issubset(pivot.columns):
+        pivot["diff"] = pivot["hinge"] - pivot["squared"]
+        constant = pivot[~pivot["extra_H"].astype(bool)]["diff"].mean() * 100.0
+        decay = pivot[pivot["extra_H"].astype(bool)]["diff"].mean() * 100.0
+        axis.text(
+            0.98,
+            0.05,
+            "Hinge vs squared (đối chứng):\n"
+            f"η hằng: {constant:+.1f} điểm\n"
+            f"η giãn: {decay:+.1f} điểm",
+            transform=axis.transAxes,
+            ha="right",
+            va="bottom",
+            fontsize=7,
+        )
+    paths.append(_save_figure("e10_shapley.png"))
+    return paths
+
+
+def _config_label(row: pd.Series) -> str:
+    """Format one factorial cell as a compact human-readable label."""
+    loss = str(row["meta_loss"]).replace("clipped_squared", "clipped")
+    label = f"P{int(row['P'])}·L{int(row['L'])}·H{int(row['H'])} · {loss}"
+    return label
+
+
+def figure_e10_tradeoff(factorial: pd.DataFrame) -> list[Path]:
+    """Paired dot plot of ACE and bound for the coverage-valid configurations."""
+    paths: list[Path] = []
+    if factorial.empty:
+        return paths
+    cells = _factorial_cells(factorial)
+    if cells.empty:
+        return paths
+    valid = cells[cells["coverage"] >= 0.999].copy()
+    if valid.empty:
+        return paths
+    best = valid.loc[valid["ace"].idxmin()]
+    rows = valid.sort_values("ace", ascending=True).reset_index(drop=True)
+    colors = {
+        "squared": "#2b6cb0",
+        "clipped_squared": "#dd6b20",
+        "hinge": "#2f855a",
+    }
+    fig, (axis_ace, axis_bound) = plt.subplots(
+        1,
+        2,
+        sharey=True,
+        figsize=(10.8, 5.0),
+        gridspec_kw={"width_ratios": [1.0, 1.0]},
+    )
+    y_positions = np.arange(len(rows), dtype=float)
+    labels: list[str] = []
+    for y, row in zip(y_positions, rows.itertuples()):
+        color = colors.get(str(row.meta_loss), "#4a5568")
+        is_full = (
+            bool(row.P)
+            and bool(row.L)
+            and bool(row.H)
+            and str(row.meta_loss) == "clipped_squared"
+        )
+        is_best = row.cell == best["cell"]
+        marker = "*" if is_full else ("D" if is_best else "o")
+        size = 240 if is_full else (120 if is_best else 70)
+        edge = "white"
+        axis_ace.scatter(
+            float(row.ace) * 100.0,
+            y,
+            marker=marker,
+            s=size,
+            color=color,
+            edgecolor=edge,
+            linewidth=0.8,
+            zorder=4,
+        )
+        axis_bound.scatter(
+            float(row.bound),
+            y,
+            marker=marker,
+            s=size,
+            color=color,
+            edgecolor=edge,
+            linewidth=0.8,
+            zorder=4,
+        )
+        label = _config_label(pd.Series(row._asdict()))
+        if is_full:
+            label += "  (full)"
+        elif is_best:
+            label += "  (best)"
+        labels.append(label)
+        axis_ace.text(
+            float(row.ace) * 100.0 + 0.5,
+            y,
+            f"{float(row.ace) * 100.0:.1f}",
+            va="center",
+            fontsize=7,
+            color="#4a5568",
+        )
+        axis_bound.text(
+            float(row.bound) + 0.025,
+            y,
+            f"{float(row.bound):.2f}",
+            va="center",
+            fontsize=7,
+            color="#4a5568",
+        )
+
+    baseline = cells[
+        (~cells["P"]) & (~cells["L"]) & (~cells["H"])
+        & (cells["meta_loss"] == "squared")
+    ]
+    if not baseline.empty:
+        base_row = baseline.iloc[0]
+        axis_ace.scatter(
+            float(base_row["ace"]) * 100.0,
+            -1.0,
+            marker="s",
+            s=80,
+            color="#c53030",
+            edgecolor="white",
+            linewidth=0.8,
+            zorder=4,
+        )
+        axis_ace.text(
+            float(base_row["ace"]) * 100.0 + 0.5,
+            -1.0,
+            f"{float(base_row['ace']) * 100.0:.1f}",
+            va="center",
+            fontsize=7,
+            color="#c53030",
+        )
+        axis_bound.text(
+            1.355,
+            -1.0,
+            "2.369\n(ngoài trục)",
+            ha="right",
+            va="center",
+            fontsize=7,
+            color="#c53030",
+        )
+        labels.append("baseline (paper)")
+
+    axis_ace.set_yticks(list(y_positions) + ([-1.0] if not baseline.empty else []))
+    axis_ace.set_yticklabels(labels, fontsize=8)
+    for axis in (axis_ace, axis_bound):
+        axis.axhline(-0.5, color="#cbd5e0", linewidth=1.0, linestyle="--")
+        axis.grid(axis="x", alpha=0.25)
+        axis.set_ylim(-1.9, len(rows) - 0.1)
+        axis.invert_yaxis()
+
+    axis_ace.set_xlim(20.0, 40.0)
+    axis_ace.set_xticks([20, 25, 30, 35])
+    axis_ace.set_xlabel("ACE (%)")
+    axis_ace.set_title("Sai số thật")
+    axis_bound.set_xlim(0.84, 1.36)
+    axis_bound.set_xticks([0.9, 1.0, 1.1, 1.2, 1.3])
+    axis_bound.set_xlabel("bound / mẫu (thấp hơn = chặt hơn)")
+    axis_bound.set_title("Độ chặt của bound")
+
+    handles = [
+        plt.Line2D([], [], marker="o", linestyle="", color=colors[key], label=label)
+        for key, label in (
+            ("squared", "squared"),
+            ("clipped_squared", "clipped"),
+            ("hinge", "hinge"),
+        )
+    ]
+    fig.legend(
+        handles,
+        [handle.get_label() for handle in handles],
+        loc="lower center",
+        ncol=3,
+        frameon=False,
+        fontsize=8,
+        bbox_to_anchor=(0.5, -0.01),
+    )
+    fig.suptitle(
+        f"Trade-off ACE–bound cho {len(rows)} cấu hình coverage 100%", y=1.02
+    )
+    fig.subplots_adjust(left=0.28, right=0.98, bottom=0.17, wspace=0.08)
+    paths.append(_save_figure("e10_tradeoff.png"))
+    return paths
+
+
+def figure_e10_rsweep(rsweep: pd.DataFrame) -> list[Path]:
+    """Two-panel R sweep: ACE is flat while the bound loosens."""
+    paths: list[Path] = []
+    if rsweep.empty:
+        return paths
+    sweep = (
+        rsweep[rsweep["dataset"] == "syn1"]
+        .groupby("extra_R", as_index=False)
+        .agg(ace=("ace_mean", "mean"), bound=("bound_per_sample", "mean"))
+        .sort_values("extra_R")
+    )
+    if sweep.empty:
+        return paths
+    x = np.arange(len(sweep), dtype=float)
+    fig, (axis_ace, axis_bound) = plt.subplots(
+        2, 1, sharex=True, figsize=(7.4, 5.4)
+    )
+    axis_ace.plot(
+        x,
+        sweep["ace"] * 100.0,
+        color="#2b6cb0",
+        marker="o",
+        linewidth=1.5,
+        markersize=6,
+    )
+    axis_ace.scatter(
+        x[0],
+        float(sweep.iloc[0]["ace"]) * 100.0,
+        marker="*",
+        s=180,
+        color="#1a365d",
+        zorder=5,
+    )
+    for xi, value in zip(x, sweep["ace"] * 100.0):
+        axis_ace.text(
+            xi,
+            value + 0.12,
+            f"{value:.1f}",
+            ha="center",
+            fontsize=7,
+            color="#2b6cb0",
+        )
+    axis_ace.set_ylim(35.5, 38.3)
+    axis_ace.set_ylabel("ACE (%)")
+    axis_ace.set_title("ACE gần như không đổi (Δ < 0,25 điểm)")
+    axis_ace.grid(alpha=0.25)
+
+    axis_bound.plot(
+        x,
+        sweep["bound"],
+        color="#c53030",
+        marker="o",
+        linewidth=1.5,
+        markersize=6,
+    )
+    axis_bound.scatter(
+        x[0],
+        float(sweep.iloc[0]["bound"]),
+        marker="*",
+        s=180,
+        color="#1a365d",
+        zorder=5,
+    )
+    for xi, value in zip(x, sweep["bound"]):
+        axis_bound.text(
+            xi,
+            value + 0.35,
+            f"{value:.2f}",
+            ha="center",
+            fontsize=7,
+            color="#c53030",
+        )
+    axis_bound.set_ylim(0.0, 14.8)
+    axis_bound.set_ylabel("bound / mẫu")
+    axis_bound.set_title("Bound tăng ~15× (0,88 → 13,27)")
+    axis_bound.grid(alpha=0.25)
+
+    axis_bound.set_xticks(x)
+    axis_bound.set_xticklabels([f"{value:g}" for value in sweep["extra_R"]])
+    axis_bound.set_xlabel("R (projection radius)")
+    fig.suptitle(
+        "R sweep: tăng R chỉ làm bound lỏng hơn, không cải thiện ACE",
+        y=1.02,
+    )
+    fig.subplots_adjust(bottom=0.12, hspace=0.35)
+    paths.append(_save_figure("e10_rsweep.png"))
+    return paths
+
+
 def figure_e10_radius(frame: pd.DataFrame) -> list[Path]:
     """Plot the R trade-off for the theorem-faithful schedule."""
     paths: list[Path] = []
@@ -282,38 +1043,173 @@ def figure_e10_radius(frame: pd.DataFrame) -> list[Path]:
     return paths
 
 
-def figure_e10_ablation(frame: pd.DataFrame) -> list[Path]:
-    """Plot the loss × schedule ablation on syn1."""
-    paths: list[Path] = []
-    if frame.empty:
-        return paths
-    grouped = frame.groupby("extra_ablation", dropna=False).agg(
-        ace=("ace_mean", "mean")
-    ).reset_index()
-    order = [
-        "A_section6_squared",
-        "B_section6_clipped",
-        "C_theorem_squared",
-        "D_theorem_clipped",
-        "E_theorem_hinge",
+def _ablation_from_factorial(frame: pd.DataFrame) -> pd.DataFrame:
+    """Derive the six ablation variants from the corrected factorial cells."""
+    cells = _factorial_cells(frame)
+    mapping = [
+        ("A. Section6 · squared", "P0-L0-H0-Bsquared", "Section6"),
+        ("B. Section6 · clipped", "P0-L0-H0-Bclipped_squared", "Section6"),
+        ("F. Section6 · hinge", "P0-L0-H0-Bhinge", "Section6"),
+        ("C. Theorem · squared", "P1-L1-H1-Bsquared", "Theorem"),
+        ("D. Theorem · clipped", "P1-L1-H1-Bclipped_squared", "Theorem"),
+        ("E. Theorem · hinge", "P1-L1-H1-Bhinge", "Theorem"),
     ]
-    grouped["order"] = grouped["extra_ablation"].map(
-        {name: index for index, name in enumerate(order)}
+    records: list[dict[str, Any]] = []
+    for order, (label, cell, group) in enumerate(mapping):
+        match = cells[cells["cell"] == cell]
+        if match.empty:
+            continue
+        row = match.iloc[0]
+        records.append(
+            {
+                "order": order,
+                "label": label,
+                "group": group,
+                "ace": float(row["ace"]),
+                "bound": float(row["bound"]),
+                "coverage": float(row["coverage"]),
+                "meta_loss": str(row["meta_loss"]),
+            }
+        )
+    return pd.DataFrame(records)
+
+
+def figure_e10_ablation(factorial: pd.DataFrame) -> list[Path]:
+    """Plot the six ablation variants derived from the factorial cells."""
+    paths: list[Path] = []
+    if factorial.empty:
+        return paths
+    table = _ablation_from_factorial(factorial)
+    if table.empty:
+        return paths
+    table = table.sort_values("order", ascending=False)
+    colors = {
+        "squared": "#2b6cb0",
+        "clipped_squared": "#dd6b20",
+        "hinge": "#2f855a",
+    }
+    fig, axis = plt.subplots(figsize=(8.2, 4.0))
+    y = np.arange(len(table), dtype=float)
+    axis.barh(
+        y,
+        table["ace"] * 100.0,
+        color=[colors.get(str(value), "#4a5568") for value in table["meta_loss"]],
     )
-    grouped = grouped.sort_values("order")
-    fig, axis = plt.subplots(figsize=(7.2, 3.8))
-    axis.bar(
-        grouped["extra_ablation"],
-        grouped["ace"] * 100.0,
-        color=["#718096", "#a0aec0", "#2b6cb0", "#63b3ed", "#38a169"],
-    )
-    axis.set_ylabel("ACE (%)")
-    axis.set_title("The theorem's bounded loss and schedule cost accuracy (syn1)")
-    axis.grid(axis="y", alpha=0.25)
-    axis.tick_params(axis="x", rotation=20)
-    for index, value in enumerate(grouped["ace"] * 100.0):
-        axis.text(index, value + 0.4, f"{value:.1f}", ha="center", fontsize=9)
+    axis.set_yticks(y)
+    axis.set_yticklabels(table["label"], fontsize=8.5)
+    axis.set_xlabel("ACE (%)")
+    axis.set_title("Ablation A–F trên syn1 (10 seeds)")
+    axis.grid(axis="x", alpha=0.25)
+    for yi, value in zip(y, table["ace"] * 100.0):
+        axis.text(value + 0.4, yi, f"{value:.1f}", va="center", fontsize=8)
     paths.append(_save_figure("e10_ablation.png"))
+    return paths
+
+
+def figure_e10_attribution(factorial: pd.DataFrame) -> list[Path]:
+    """Combine Shapley attribution with the derived absolute ablation."""
+    paths: list[Path] = []
+    if factorial.empty:
+        return paths
+    shapley_table, baseline, full = _shapley_table(factorial)
+    ablation = _ablation_from_factorial(factorial)
+    if shapley_table.empty or ablation.empty:
+        return paths
+    fig, (axis_shapley, axis_ablation) = plt.subplots(
+        1, 2, figsize=(11.6, 4.4), gridspec_kw={"width_ratios": [1.0, 1.1]}
+    )
+
+    factor_labels = {
+        "P": "Chiếu R",
+        "L": "λ",
+        "H": "Lịch η",
+        "B": "Loss bị chặn",
+    }
+    factors = ["P", "L", "H", "B"]
+    means = [shapley_table[factor].mean() for factor in factors]
+    errors = [shapley_table[factor].std(ddof=1) for factor in factors]
+    x = np.arange(len(factors))
+    axis_shapley.bar(
+        x,
+        means,
+        yerr=errors,
+        capsize=4,
+        color=["#2b6cb0", "#805ad5", "#dd6b20", "#38a169"],
+    )
+    axis_shapley.axhline(0.0, color="black", linewidth=0.8)
+    axis_shapley.set_xticks(x)
+    axis_shapley.set_xticklabels([factor_labels[factor] for factor in factors])
+    axis_shapley.set_ylabel("Đóng góp vào ACE (điểm %)")
+    axis_shapley.set_title("Shapley: giả thiết nào đóng góp bao nhiêu")
+    axis_shapley.grid(axis="y", alpha=0.25)
+    for index, value in enumerate(means):
+        axis_shapley.text(
+            index + 0.43,
+            value,
+            f"{value:+.1f}",
+            ha="left",
+            va="center",
+            fontsize=8,
+        )
+    axis_shapley.set_xlim(-0.55, 3.95)
+    axis_shapley.text(
+        0.02,
+        0.05,
+        f"A→D: {baseline:.1f}% → {full:.1f}% (+{full - baseline:.1f})",
+        transform=axis_shapley.transAxes,
+        va="bottom",
+        fontsize=8,
+    )
+
+    ablation = ablation.sort_values("order", ascending=False)
+    y = np.arange(len(ablation), dtype=float)
+    colors = {
+        "squared": "#2b6cb0",
+        "clipped_squared": "#dd6b20",
+        "hinge": "#2f855a",
+    }
+    axis_ablation.barh(
+        y,
+        ablation["ace"] * 100.0,
+        color=[colors.get(str(value), "#4a5568") for value in ablation["meta_loss"]],
+    )
+    axis_ablation.set_yticks(y)
+    axis_ablation.set_yticklabels(ablation["label"], fontsize=8)
+    axis_ablation.set_xlabel("ACE (%)")
+    axis_ablation.set_title("Ablation: ACE tuyệt đối A–F (F ngoài Shapley)")
+    axis_ablation.grid(axis="x", alpha=0.25)
+    for yi, value in zip(y, ablation["ace"] * 100.0):
+        axis_ablation.text(value + 0.4, yi, f"{value:.1f}", va="center", fontsize=7.5)
+    for yi, row in zip(y, ablation.itertuples()):
+        if row.label.startswith("F."):
+            axis_ablation.text(
+                0.98,
+                yi,
+                "Section6-hinge",
+                transform=axis_ablation.get_yaxis_transform(),
+                ha="right",
+                va="center",
+                fontsize=7,
+                color="#2f855a",
+            )
+        if row.label.startswith("D."):
+            axis_ablation.text(
+                0.98,
+                yi,
+                "full theorem",
+                transform=axis_ablation.get_yaxis_transform(),
+                ha="right",
+                va="center",
+                fontsize=7,
+                color="#dd6b20",
+            )
+
+    fig.suptitle(
+        "Từ đóng góp từng giả thiết đến ACE tuyệt đối (syn1, 10 seeds)",
+        y=1.02,
+    )
+    fig.subplots_adjust(left=0.28, right=0.98, bottom=0.16, wspace=0.55)
+    paths.append(_save_figure("e10_attribution.png"))
     return paths
 
 
@@ -403,9 +1299,11 @@ def build() -> None:
     FIGURES.mkdir(parents=True, exist_ok=True)
 
     e9 = load_experiment("e9_surrogate")
+    e9c = load_experiment("e9_confidence")
     e10h = load_experiment("e10_horizon")
     e10t = load_experiment("e10_theorem")
-    e10a = load_experiment("e10_ablation")
+    e10f = load_experiment("e10_factorial")
+    e10r = load_experiment("e10_rsweep")
     e11 = load_experiment("e11_cover")
     e11t = load_experiment("e11_timing")
 
@@ -419,9 +1317,16 @@ def build() -> None:
         e9 = pd.concat([aklo, itol], ignore_index=True)
 
     figure_e9(e9)
+    figure_e9_scale_syn1(e9)
     figure_e9_scatter(e9)
+    figure_e9_confidence(e9c)
+    figure_e9_anatomy(e9)
+    figure_e10_shapley(e10f)
+    figure_e10_tradeoff(e10f)
+    figure_e10_rsweep(e10r)
     figure_e10_radius(e10t)
-    figure_e10_ablation(e10a)
+    figure_e10_ablation(e10f)
+    figure_e10_attribution(e10f)
     figure_e11_cover(e11)
     figure_e11_time(e11t)
 
@@ -429,7 +1334,7 @@ def build() -> None:
     lines.append("# Stage-2 critique: numerical appendix\n")
     lines.append(
         "Each experiment family is tracked by one W&B run; the run ids, local "
-        "directories and URLs are in `wandb_runs.json`.  The six aggregate runs "
+        "directories and URLs are in `wandb_runs.json`.  The eight aggregate runs "
         "were synced to W&B; the per-configuration JSON records under "
         "`results/critique/` are the primary record.\n"
     )
@@ -489,6 +1394,66 @@ def build() -> None:
             )
         )
 
+    if not e9c.empty:
+        bins = _confidence_frame(e9c)
+        if not bins.empty:
+            lines.append("### E9 confidence bins\n")
+            lines.append(
+                "Mỗi dòng so sánh decile tự tin thấp nhất (bin 0), ACE thấp "
+                "nhất trong 10 decile, và decile cao nhất (bin 9).  `ACE` là "
+                "sai số thật; `CE` là loss của định lý.\n"
+            )
+            records = []
+            grouped_bins = (
+                bins.groupby(["dataset", "meta_loss", "bin"], as_index=False)
+                .agg(mean_ace=("mean_ace", "mean"), mean_ce=("mean_ce", "mean"))
+            )
+            for (dataset, meta_loss), part in grouped_bins.groupby(
+                ["dataset", "meta_loss"]
+            ):
+                part = part.sort_values("bin")
+                low = part.iloc[0]
+                high = part.iloc[-1]
+                records.append(
+                    {
+                        "dataset": dataset,
+                        "meta_loss": meta_loss,
+                        "ACE low": f"{low['mean_ace'] * 100:.2f}%",
+                        "ACE min": f"{part['mean_ace'].min() * 100:.2f}%",
+                        "ACE high": f"{high['mean_ace'] * 100:.2f}%",
+                        "CE low": f"{low['mean_ce']:.2f}",
+                        "CE high": f"{high['mean_ce']:.2f}",
+                    }
+                )
+            lines.append(pd.DataFrame(records).to_markdown(index=False) + "\n")
+
+    if not e9.empty:
+        anatomy = _anatomy_frame(e9)
+        anatomy = anatomy[anatomy["dataset"].isin(["syn1", "syn2"])]
+        if not anatomy.empty:
+            lines.append("### E9 bound anatomy\n")
+            total = anatomy["expert"] + anatomy["current"] + anatomy["regret"]
+            table = pd.DataFrame(
+                {
+                    "dataset": anatomy["dataset"],
+                    "meta_loss": anatomy["meta_loss"],
+                    "expert share": (anatomy["expert"] / total).map(
+                        lambda value: f"{value * 100:.2f}%"
+                    ),
+                    "current share": (anatomy["current"] / total).map(
+                        lambda value: f"{value * 100:.3f}%"
+                    ),
+                    "regret share": (anatomy["regret"] / total).map(
+                        lambda value: f"{value * 100:.2f}%"
+                    ),
+                    "bound/m": (anatomy["bound"] / anatomy["m"]).map(
+                        lambda value: f"{value:.2f}"
+                    ),
+                    "ACE": anatomy["ace"].map(lambda value: f"{value * 100:.2f}%"),
+                }
+            )
+            lines.append(table.to_markdown(index=False) + "\n")
+
     lines.append("## E10 — horizon and theorem-faithful schedule\n")
     lines.append(
         "`horizon_scale` multiplies the true `m_t` in the epsilon schedule.  "
@@ -539,18 +1504,101 @@ def build() -> None:
                     ],
                 )
             )
-    if not e10a.empty:
-        lines.append("### Loss × schedule ablation (syn1)\n")
-        lines.append(
-            _table(
-                e10a,
-                ["extra_ablation"],
-                [
-                    ("ace_mean", "ACE", 100.0, 2),
-                    ("surrogate_mean", "surrogate", 1.0, 2),
-                ],
+    if not e10f.empty:
+        ablation = _ablation_from_factorial(e10f)
+        if not ablation.empty:
+            lines.append("### Ablation A–F (derived from factorial, 10 seeds)\n")
+            theorem = ablation["group"] == "Theorem"
+            table = pd.DataFrame(
+                {
+                    "Biến thể": ablation["label"],
+                    "ACE": ablation["ace"].map(lambda value: f"{value * 100:.2f}%"),
+                    "bound/m": [
+                        f"{value:.2f}" if valid else "—"
+                        for value, valid in zip(ablation["bound"], theorem)
+                    ],
+                    "coverage": [
+                        f"{value:.2f}" if valid else "—"
+                        for value, valid in zip(ablation["coverage"], theorem)
+                    ],
+                }
             )
-        )
+            lines.append(table.to_markdown(index=False) + "\n")
+            lines.append(
+                "A–F được suy trực tiếp từ các ô factorial đã sửa $m_t=100$; "
+                "F là Section6-hinge, không nằm trong tổng Shapley. Bound/coverage "
+                "chỉ áp dụng cho C–E; A/B/F không chiếu nên bound tại $R=1$ không "
+                "có hiệu lực.\n"
+            )
+
+    if not e10f.empty:
+        lines.append("### E10 factorial — Shapley (syn1)\n")
+        shapley_table, baseline, full = _shapley_table(e10f)
+        if not shapley_table.empty:
+            factor_labels = {
+                "P": "Chiếu R",
+                "L": "λ",
+                "H": "Lịch η",
+                "B": "Loss bị chặn",
+            }
+            records = []
+            for factor, label in factor_labels.items():
+                records.append(
+                    {
+                        "Yếu tố": label,
+                        "Shapley (điểm ACE)": f"{shapley_table[factor].mean():+.2f}",
+                        "Độ lệch chuẩn": f"{shapley_table[factor].std(ddof=1):.2f}",
+                    }
+                )
+            lines.append(pd.DataFrame(records).to_markdown(index=False) + "\n")
+            lines.append(
+                f"Baseline = {baseline:.2f}% ACE; full theorem = {full:.2f}% ACE; "
+                f"tổng Shapley = {full - baseline:+.2f} điểm.\n"
+            )
+
+        cells = _factorial_cells(e10f)
+        if not cells.empty:
+            lines.append("### E10 factorial — Trade-off candidates\n")
+            valid = cells[cells["coverage"] >= 0.999]
+            candidates = []
+            baseline_row = cells[
+                (~cells["P"]) & (~cells["L"]) & (~cells["H"])
+                & (cells["meta_loss"] == "squared")
+            ]
+            full_row = cells[
+                (cells["P"]) & (cells["L"]) & (cells["H"])
+                & (cells["meta_loss"] == "clipped_squared")
+            ]
+            for frame, label in (
+                (baseline_row, "baseline"),
+                (full_row, "full theorem"),
+            ):
+                if not frame.empty:
+                    row = frame.iloc[0]
+                    candidates.append(
+                        {
+                            "Cấu hình": label,
+                            "ACE": f"{row['ace'] * 100:.2f}%",
+                            "bound/m": f"{row['bound']:.2f}",
+                            "coverage": f"{row['coverage']:.2f}",
+                        }
+                    )
+            if not valid.empty:
+                best_ace = valid.loc[valid["ace"].idxmin()]
+                tightest = valid.loc[valid["bound"].idxmin()]
+                for row, label in (
+                    (best_ace, "ACE thấp nhất (coverage 100%)"),
+                    (tightest, "bound chặt nhất (coverage 100%)"),
+                ):
+                    candidates.append(
+                        {
+                            "Cấu hình": label,
+                            "ACE": f"{row['ace'] * 100:.2f}%",
+                            "bound/m": f"{row['bound']:.2f}",
+                            "coverage": f"{row['coverage']:.2f}",
+                        }
+                    )
+            lines.append(pd.DataFrame(candidates).to_markdown(index=False) + "\n")
 
     lines.append("## E11 — AKLOMS cover, restarts and runtime\n")
     if not e11.empty:
@@ -625,9 +1673,11 @@ def build() -> None:
     inventory = []
     for name, frame in (
         ("e9_surrogate", e9),
+        ("e9_confidence", e9c),
         ("e10_horizon", e10h),
         ("e10_theorem", e10t),
-        ("e10_ablation", e10a),
+        ("e10_factorial", e10f),
+        ("e10_rsweep", e10r),
         ("e11_cover", e11),
         ("e11_timing", e11t),
     ):

@@ -11,6 +11,7 @@ Usage:
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import sys
@@ -103,20 +104,28 @@ def path_name(payload: dict[str, Any]) -> str:
     return "-".join(parts)
 
 
-def main() -> int:
-    """Log every experiment family and write the local run manifest."""
+def main(argv: list[str] | None = None) -> int:
+    """Log the selected experiment families and update the run manifest."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--experiments",
+        default="e9_surrogate,e9_confidence,e10_horizon,e10_theorem,"
+        "e10_factorial,e10_rsweep,e11_cover,e11_timing",
+        help="Comma-separated experiment families to log.",
+    )
+    args = parser.parse_args(argv)
+    experiments = [item.strip() for item in args.experiments.split(",") if item.strip()]
     if "WANDB_MODE" not in os.environ:
         os.environ["WANDB_MODE"] = "offline"
     OUTPUT.mkdir(parents=True, exist_ok=True)
+    manifest_path = OUTPUT / "wandb_runs.json"
     manifest: dict[str, Any] = {}
-    for experiment in (
-        "e9_surrogate",
-        "e10_horizon",
-        "e10_theorem",
-        "e10_ablation",
-        "e11_cover",
-        "e11_timing",
-    ):
+    if manifest_path.exists():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            manifest = {}
+    for experiment in experiments:
         payloads = _load(experiment)
         if not payloads:
             print(f"[skip] {experiment}: no JSON records")
@@ -156,7 +165,7 @@ def main() -> int:
             "n_runs": len(rows),
         }
         print(f"{experiment}: {len(rows)} runs -> {logger.run_id} ({logger.run_dir})")
-    path = OUTPUT / "wandb_runs.json"
+    path = manifest_path
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(manifest, handle, indent=2, ensure_ascii=False)
     print(f"Wrote {path}")

@@ -1,0 +1,215 @@
+{
+  "entity": "AI-Athena-Lab",
+  "project": "AKLO-lifelong-online-learning",
+  "synced_at": "2026-12-02",
+  "runs": {
+    "5ud9idac": {
+      "run_id": "5ud9idac",
+      "name": "e9_surrogate-syn1-aklo-s0-meta_losssquared-armsquared",
+      "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/5ud9idac",
+      "tags": [
+        "legacy",
+        "stage2-e9_surrogate",
+        "superseded",
+        "syn1"
+      ],
+      "state": "finished"
+    },
+    "q7hl42oj": {
+      "run_id": "q7hl42oj",
+      "name": "e9_surrogate-syn1-aklo-s1-meta_losssquared-armsquared",
+      "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/q7hl42oj",
+      "tags": [
+        "legacy",
+        "stage2-e9_surrogate",
+        "superseded",
+        "syn1"
+      ],
+      "state": "finished"
+    },
+    "an18fkvr": {
+      "run_id": "an18fkvr",
+      "name": "e9_surrogate-syn1-aklo-s2-meta_losssquared-armsquared",
+      "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/an18fkvr",
+      "tags": [
+        "legacy",
+        "stage2-e9_surrogate",
+        "superseded",
+        "syn1"
+      ],
+      "state": "finished"
+    },
+    "2wgba6ey": {
+      "run_id": "2wgba6ey",
+      "name": "e9_surrogate-syn1-aklo-s3-meta_losssquared-armsquared",
+      "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/2wgba6ey",
+      "tags": [
+        "legacy",
+        "stage2-e9_surrogate",
+        "superseded",
+        "syn1"
+      ],
+      "state": "finished"
+    },
+    "7xoplsnc": {
+      "run_id": "7xoplsnc",
+      "name": "e9_surrogate-syn1-aklo-s4-meta_losssquared-armsquared",
+      "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/7xoplsnc",
+      "tags": [
+        "legacy",
+        "stage2-e9_surrogate",
+        "superseded",
+        "syn1"
+      ],
+      "state": "finished"
+    },
+    "42x8nw3m": {
+      "run_id": "42x8nw3m",
+      "name": "e9_surrogate-syn1-aklo-s5-meta_losssquared-armsquared",
+      "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/42x8nw3m",
+      "tags": [
+        "legacy",
+        "stage2-e9_surrogate",
+        "superseded",
+        "syn1"
+      ],
+      "state": "finished"
+    },
+    "raomo5l5": {
+      "run_id": "raomo5l5",
+      "name": "e9_surrogate-syn1-aklo-s6-meta_losssquared-armsquared",
+      "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/raomo5l5",
+      "tags": [
+        "legacy",
+        "stage2-e9_surrogate",
+        "superseded",
+        "syn1"
+      ],
+      "state": "finished"
+    },
+    "y9fb3byv": {
+      "run_id": "y9fb3byv",
+      "name": "stage2-e9_surrogate-summary",
+      "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/y9fb3byv",
+      "tags": [
+        "e9_surrogate",
+        "legacy",
+        "stage2",
+        "summary",
+        "superseded"
+      ],
+      "state": "failed"
+    },
+    "7nqk7g06": {
+      "run_id": "7nqk7g06",
+      "name": "stage2-e9_surrogate-summary",
+      "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/7nqk7g06",
+      "tags": [
+        "e9_surrogate",
+        "legacy",
+        "stage2",
+        "summary",
+        "superseded"
+      ],
+      "state": "finished"
+    },
+    "keqknp20": {
+      "run_id": "keqknp20",
+      "name": "stage2-e9_surrogate-summary",
+      "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/keqknp20",
+      "tags": [
+        "e9_surrogate",
+        "legacy",
+        "stage2",
+        "summary",
+        "superseded"
+      ],
+      "state": "finished"
+    },
+    "eap2ar50": {
+      "run_id": "eap2ar50",
+      "name": "stage2-e10_horizon-summary",
+      "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/eap2ar50",
+      "tags": [
+        "e10_horizon",
+        "legacy",
+        "stage2",
+        "summary",
+        "superseded"
+      ],
+      "state": "finished"
+    },
+    "dzkrba5f": {
+      "run_id": "dzkrba5f",
+      "name": "stage2-e10_theorem-summary",
+      "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/dzkrba5f",
+      "tags": [
+        "e10_theorem",
+        "legacy",
+        "stage2",
+        "summary",
+        "superseded"
+      ],
+      "state": "finished"
+    },
+    "cqzyavin": {
+      "run_id": "cqzyavin",
+      "name": "stage2-e10_ablation-summary",
+      "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/cqzyavin",
+      "tags": [
+        "e10_ablation",
+        "legacy",
+        "stage2",
+        "summary",
+        "superseded"
+      ],
+      "state": "finished"
+    },
+    "mgl6fd5c": {
+      "run_id": "mgl6fd5c",
+      "name": "stage2-e11_cover-summary",
+      "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/mgl6fd5c",
+      "tags": [
+        "e11_cover",
+        "legacy",
+        "stage2",
+        "summary",
+        "superseded"
+      ],
+      "state": "finished"
+    },
+    "ldxb5lpq": {
+      "run_id": "ldxb5lpq",
+      "name": "stage2-e11_timing-summary",
+      "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/ldxb5lpq",
+      "tags": [
+        "e11_timing",
+        "legacy",
+        "stage2",
+        "summary",
+        "superseded"
+      ],
+      "state": "finished"
+    },
+    "5v3a7zdi": {
+      "run_id": "5v3a7zdi",
+      "name": "e9_surrogate-syn1-aklo-s7-meta_losssquared-armsquared",
+      "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/5v3a7zdi",
+      "tags": [
+        "legacy",
+        "stage2-e9_surrogate",
+        "superseded",
+        "syn1"
+      ],
+      "state": "finished",
+      "replaces": "ycia1fd0"
+    }
+  },
+  "replaced": {
+    "ycia1fd0": {
+      "replacement_run_id": "5v3a7zdi",
+      "reason": "transactionlog EOF; local run-ycia1fd0.wandb was only 7 bytes",
+      "deleted_local": true
+    }
+  }
+}

@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import numpy as np
 
-from aklo.critique import decompose_task, summarize_decomposition
+from aklo.critique import (
+    confidence_bins,
+    decompose_task,
+    shapley_values,
+    summarize_decomposition,
+)
 from aklo.models.aklo import AKLO
 from aklo.models.akloms import AKLOMS
 from aklo.models.linear import LinearSnapshot, OnlineLinearModel
@@ -121,3 +126,44 @@ def test_summarize_decomposition_keys() -> None:
     assert summary["surrogate_mean"] == 0.75
     assert summary["deployed_loss_mean"] == 0.0
     assert summary["n_samples"] == 2
+    assert len(summary["confidence_bins"]) == 2
+
+
+def test_confidence_bins_order() -> None:
+    """Equal-count bins follow the absolute meta prediction."""
+    bins = confidence_bins(
+        [_trace()], "classification", "squared", "hinge", n_bins=2
+    )
+    assert len(bins) == 2
+    assert bins[0]["mean_abs_meta"] < bins[1]["mean_abs_meta"]
+    assert bins[0]["count"] == 1
+    assert bins[1]["count"] == 1
+
+
+def test_shapley_values_two_factor_game() -> None:
+    """Exact Shapley values match the hand-computed two-factor game."""
+    values = {
+        (0, 0): 0.0,
+        (1, 0): 1.0,
+        (0, 1): 2.0,
+        (1, 1): 4.0,
+    }
+    phi = shapley_values(values, 2)
+    assert phi == [1.5, 2.5]
+    assert sum(phi) == values[(1, 1)] - values[(0, 0)]
+
+
+def test_eta_lambda_separates_schedule_from_regularization() -> None:
+    """eta_lambda controls the inverse schedule without changing lambda."""
+    model = OnlineLinearModel(
+        2,
+        loss="hinge",
+        eta=1.0,
+        lambda_=0.001,
+        eta_schedule="inverse",
+        eta_lambda=0.1,
+    )
+    assert model.effective_eta() == 10.0
+    model.update(np.array([1.0, 0.0]), 1.0)
+    assert model.effective_eta() == 5.0
+    assert model.lambda_ == 0.001

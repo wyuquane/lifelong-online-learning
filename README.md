@@ -578,16 +578,22 @@ our own JSON results. No external table or figure asset is reused.
 The stage-2 deliverable is the Vietnamese analysis at
 [`reports/critique/phan-tich-va-phe-binh.md`](reports/critique/phan-tich-va-phe-binh.md).
 It argues three theoretical weaknesses of the paper (the theorem bounds a
-surrogate that is not the reported ACE; the theorem-faithful regime costs more
-than half of the accuracy; AKLOMS does not compress the knowledge base in its
+surrogate that is not the reported ACE; the theorem-faithful regime raises ACE
+from 23.4% to 37.0%; AKLOMS does not compress the knowledge base in its
 useful regime), demonstrates each with the E9–E11 diagnostics, and proposes
 three future directions. The numeric appendix is
 [`reports/critique/results.md`](reports/critique/results.md), the figures are in
 [`reports/critique/figures/`](reports/critique/figures/), and the W&B run ids,
 local directories and URLs are in
-[`reports/critique/wandb_runs.json`](reports/critique/wandb_runs.json). Six
-aggregate runs were synced to the project's W&B server; the local offline
-copies remain under `wandb/offline-run-*`. No commit was made for stage 2.
+[`reports/critique/wandb_runs.json`](reports/critique/wandb_runs.json). The
+poster focuses on **Y1** (the theorem bounds a surrogate, not the reported
+ACE) and **Y2** (the theorem-faithful regime costs accuracy); the poster
+figures are `e9_scale_syn1.png`, `e9_confidence.png`, `e9_anatomy.png`,
+`e10_attribution.png`, `e10_tradeoff.png` and `e10_rsweep.png`; the standalone
+Shapley and ablation versions are kept as appendix figures. Eight aggregate
+runs were synced to the project's W&B server; the local offline copies remain
+under `wandb/offline-run-*`. The stage-2 code, analysis and figures are
+committed on this branch.
 
 ## Citation
 

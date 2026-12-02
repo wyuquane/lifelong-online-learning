@@ -19,6 +19,7 @@ cover-set diagnostics used by the AKLOMS critique.
 
 from __future__ import annotations
 
+import itertools
 import math
 from dataclasses import asdict, dataclass
 from typing import Any
@@ -48,6 +49,10 @@ class TaskDecomposition:
     expert_loss: float
     current_oracle_loss: float
     regret_bound: float
+    expert_term: float | None
+    current_term: float | None
+    regret_expert: float | None
+    regret_current: float | None
     epsilon_mean: float
     alpha_mean: float
     weight_norm_max: float
@@ -156,6 +161,10 @@ def decompose_task(
         expert_loss=expert_loss,
         current_oracle_loss=float("nan"),
         regret_bound=regret_bound,
+        expert_term=None,
+        current_term=None,
+        regret_expert=None,
+        regret_current=None,
         epsilon_mean=_mean(trace.epsilon),
         alpha_mean=_mean(alpha),
         weight_norm_max=float(np.max(trace.weight_norm))
@@ -188,6 +197,10 @@ def attach_bounds(
         task.bound_display = entry.get("bound_display")
         task.ce = entry.get("CE")
         task.current_oracle_loss = entry.get("current")
+        task.expert_term = entry.get("expert")
+        task.current_term = entry.get("current")
+        task.regret_expert = entry.get("regret_expert")
+        task.regret_current = entry.get("regret_current")
     return tasks
 
 
@@ -216,6 +229,125 @@ def _auc(scores: np.ndarray, labels: np.ndarray) -> float:
     return (rank_sum - positives * (positives + 1) / 2.0) / (
         positives * negatives
     )
+
+
+def confidence_bins(
+    traces: list[TaskTrace],
+    task_type: str,
+    meta_loss: str,
+    current_loss: str,
+    n_bins: int = 10,
+) -> list[dict[str, float]]:
+    """Bin samples by the absolute meta prediction and average ACE and CE.
+
+    The theorem's meta loss is a function of the meta prediction ``k_t``.  A
+    high ``|k_t|`` is "confidence": the squared loss rewards small predictions
+    even when the sign is right.  This function ranks all samples of a run by
+    ``|k_t|``, splits them into equal-count bins, and reports the mean
+    confidence, ACE and theorem surrogate in each bin.
+
+    Parameters
+    ----------
+    traces : list[TaskTrace]
+        Instrumented tasks from :func:`aklo.theory.trace_stream`.
+    task_type : str
+        ``"classification"`` or ``"regression"``.
+    meta_loss : str
+        Loss used by the meta-hypothesis.
+    current_loss : str
+        Loss used by the current predictor.
+    n_bins : int, optional
+        Number of equal-count bins.
+
+    Returns
+    -------
+    list[dict[str, float]]
+        One record per bin with ``bin``, ``mean_abs_meta``, ``mean_ace``,
+        ``mean_ce`` and ``count``.
+    """
+    abs_meta: list[np.ndarray] = []
+    ace_values: list[np.ndarray] = []
+    ce_values: list[np.ndarray] = []
+    for trace in traces:
+        if trace.n_members == 0:
+            continue
+        y = np.asarray(trace.y, dtype=np.float64)
+        alpha = np.asarray(trace.alpha, dtype=np.float64)
+        current_values = loss_values(y, trace.current_pred, current_loss)
+        meta_values = loss_values(y, trace.meta_pred, meta_loss)
+        ce = alpha * meta_values + (1.0 - alpha) * current_values
+        if task_type == "classification":
+            ace = loss_values(y, trace.final_pred, "zero_one")
+        else:
+            ace = np.abs(np.asarray(trace.final_pred) - y)
+        abs_meta.append(np.abs(np.asarray(trace.meta_pred)))
+        ace_values.append(ace)
+        ce_values.append(ce)
+
+    if not abs_meta:
+        return []
+    confidence = np.concatenate(abs_meta)
+    ace_all = np.concatenate(ace_values)
+    ce_all = np.concatenate(ce_values)
+    order = np.argsort(confidence, kind="mergesort")
+    n_bins = max(1, min(int(n_bins), len(order)))
+    records: list[dict[str, float]] = []
+    for index, chunk in enumerate(np.array_split(order, n_bins)):
+        records.append(
+            {
+                "bin": float(index),
+                "mean_abs_meta": float(np.mean(confidence[chunk])),
+                "mean_ace": float(np.mean(ace_all[chunk])),
+                "mean_ce": float(np.mean(ce_all[chunk])),
+                "count": float(len(chunk)),
+            }
+        )
+    return records
+
+
+def shapley_values(
+    values: dict[tuple[int, ...], float],
+    n_factors: int,
+) -> list[float]:
+    """Return exact Shapley values for a binary factorial game.
+
+    Parameters
+    ----------
+    values : dict[tuple[int, ...], float]
+        Value of every coalition, keyed by a tuple of 0/1 bits of length
+        ``n_factors``.  All ``2 ** n_factors`` coalitions must be present.
+    n_factors : int
+        Number of binary factors.
+
+    Returns
+    -------
+    list[float]
+        Shapley value of each factor, in factor order.
+    """
+    n_total = 2 ** int(n_factors)
+    if len(values) != n_total:
+        raise ValueError(
+            f"Expected {n_total} coalition values, got {len(values)}"
+        )
+    factorial = [math.factorial(i) for i in range(n_factors + 1)]
+    result: list[float] = []
+    for factor in range(n_factors):
+        others = [index for index in range(n_factors) if index != factor]
+        phi = 0.0
+        for size in range(n_factors):
+            weight = factorial[size] * factorial[n_factors - size - 1] / factorial[n_factors]
+            for subset in itertools.combinations(others, size):
+                chosen = set(subset)
+                with_key = tuple(
+                    1 if (index == factor or index in chosen) else 0
+                    for index in range(n_factors)
+                )
+                without_key = tuple(
+                    1 if index in chosen else 0 for index in range(n_factors)
+                )
+                phi += weight * (values[with_key] - values[without_key])
+        result.append(float(phi))
+    return result
 
 
 def summarize_decomposition(
@@ -378,6 +510,9 @@ def summarize_decomposition(
         ),
         "meta_predict_seconds_mean": _mean(
             np.array([task.meta_predict_seconds for task in tasks])
+        ),
+        "confidence_bins": confidence_bins(
+            traces, task_type, meta_loss, current_loss
         ),
         "tasks": records,
     }

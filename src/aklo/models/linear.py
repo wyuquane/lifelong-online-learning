@@ -71,6 +71,7 @@ class OnlineLinearModel:
         lambda_: float = 0.001,
         eta_schedule: str = "constant",
         project_radius: float | None = None,
+        eta_lambda: float | None = None,
     ) -> None:
         """Initialize an all-zero predictor with the chosen loss and rates.
 
@@ -79,6 +80,10 @@ class OnlineLinearModel:
         Section 6 learning rate.  ``project_radius`` enables the Euclidean
         projection onto ``||w|| <= project_radius`` after every update, which
         the theorem assumes but the Section 6 implementation omits.
+        ``eta_lambda`` overrides the scale used by the inverse schedule
+        without changing the regularization strength ``lambda_``; this is used
+        by the factorial design to separate the learning-rate schedule from the
+        lambda assumption.
         """
         if loss not in {"hinge", "absolute"}:
             raise ValueError(f"Unknown loss: {loss}")
@@ -89,6 +94,7 @@ class OnlineLinearModel:
         self.eta = float(eta)
         self.lambda_ = float(lambda_)
         self.eta_schedule = eta_schedule
+        self.eta_lambda = None if eta_lambda is None else float(eta_lambda)
         self.project_radius = (
             None if project_radius is None else float(project_radius)
         )
@@ -101,13 +107,15 @@ class OnlineLinearModel:
 
         The theorem-faithful schedule uses the one-based step count within the
         task, ``eta_i = 1 / (i * lambda)``.  The constant schedule returns the
-        configured ``eta``.
+        configured ``eta``.  When ``eta_lambda`` is set, it replaces
+        ``lambda_`` in the inverse schedule only.
         """
         if self.eta_schedule == "inverse":
             step = float(self.n_updates + 1)
-            if self.lambda_ <= 0.0:
+            scale = self.eta_lambda if self.eta_lambda is not None else self.lambda_
+            if scale <= 0.0:
                 return self.eta
-            return 1.0 / (step * self.lambda_)
+            return 1.0 / (step * scale)
         return self.eta
 
     def project(self) -> None:

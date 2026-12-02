@@ -5,9 +5,13 @@ instrument the same learners and streams to measure the gaps that the
 theoretical critique names:
 
 * ``e9``: the theorem's surrogate loss versus the deployed ACE;
+* ``e9-confidence``: per-sample confidence deciles for the surrogate;
 * ``e10-horizon``: the algorithm's dependence on the unknown task length;
 * ``e10-theorem``: a theorem-faithful schedule (projection, ``eta_i``,
   bounded meta loss) and the price of the theorem's ``R``;
+* ``e10-factorial``: a 4-factor ablation of projection, lambda, eta and meta
+  loss;
+* ``e10-rsweep``: the theorem-faithful projection-radius sweep;
 * ``e11``: the AKLOMS cover size, restarts and cover-check overhead.
 
 Every run saves a JSON record under ``results/critique`` and, unless
@@ -404,6 +408,140 @@ def _e9(args: argparse.Namespace) -> int:
     return 0
 
 
+def _e9_confidence(args: argparse.Namespace) -> int:
+    """Run the per-sample confidence-bin experiment for E9."""
+    datasets = args.datasets.split(",")
+    seeds = _seeds(args.seeds)
+    for dataset in datasets:
+        task_type = load_yaml(ROOT / "configs" / "data" / f"{dataset}.yaml")[
+            "task_type"
+        ]
+        for meta_loss in args.meta_losses.split(","):
+            if task_type != "classification" and meta_loss == "hinge":
+                continue
+            for seed in seeds:
+                run_one(
+                    "e9_confidence",
+                    dataset,
+                    "aklo",
+                    seed,
+                    args.tasks,
+                    {"meta_loss": meta_loss},
+                    meta_loss=meta_loss,
+                    current_loss="hinge" if task_type == "classification" else "absolute",
+                    bounds=False,
+                    R=None,
+                    tau=None,
+                    wandb_enabled=not args.no_wandb,
+                    extra={"confidence_arm": meta_loss},
+                    run_suffix=f"confidence{meta_loss}",
+                )
+    return 0
+
+
+def _lambda_theorem(K: float, m: int, R: float = 1.0) -> float:
+    """Return the theorem's lambda for a given Lipschitz constant and horizon."""
+    return (K / R) * math.sqrt((math.log(m) + 1.0) / m)
+
+
+def _e10_factorial(args: argparse.Namespace) -> int:
+    """Run the 4-factor E10 factorial (projection, lambda, eta, meta loss)."""
+    datasets = args.datasets.split(",")
+    seeds = _seeds(args.seeds)
+    meta_losses = ("squared", "clipped_squared", "hinge")
+    for dataset in datasets:
+        data_config = load_yaml(ROOT / "configs" / "data" / f"{dataset}.yaml")
+        stream = load_dataset(dataset, data_config, 0, root=ROOT)
+        stream = prepare_stream(stream, seeds[0])
+        if args.tasks is not None:
+            stream.tasks = stream.tasks[: args.tasks]
+        K = max(_max_row_norm(task.X_train) for task in stream.tasks)
+        # m_t is the per-task training-set size, not the number of tasks.
+        m = max(task.n_train for task in stream.tasks)
+        lam = _lambda_theorem(K, int(m), R=1.0)
+        for projection in (False, True):
+            for lambda_theorem in (False, True):
+                for inverse_eta in (False, True):
+                    for meta_loss in meta_losses:
+                        cell = (
+                            f"P{int(projection)}-L{int(lambda_theorem)}"
+                            f"-H{int(inverse_eta)}-B{meta_loss}"
+                        )
+                        for seed in seeds:
+                            run_one(
+                                "e10_factorial",
+                                dataset,
+                                "aklo",
+                                seed,
+                                args.tasks,
+                                {
+                                    "project_radius": 1.0 if projection else None,
+                                    "lambda": lam if lambda_theorem else 0.001,
+                                    "eta_schedule": "inverse" if inverse_eta else "constant",
+                                    "eta_scale": lam if inverse_eta else None,
+                                    "meta_loss": meta_loss,
+                                },
+                                meta_loss=meta_loss,
+                                current_loss="hinge",
+                                bounds=True,
+                                R=1.0,
+                                tau=None,
+                                wandb_enabled=not args.no_wandb,
+                                extra={
+                                    "P": projection,
+                                    "L": lambda_theorem,
+                                    "H": inverse_eta,
+                                    "B": meta_loss,
+                                    "cell": cell,
+                                    "lambda_thm": lam,
+                                },
+                                run_suffix=cell,
+                            )
+    return 0
+
+
+def _e10_rsweep(args: argparse.Namespace) -> int:
+    """Run the theorem-faithful R sweep used by the R-sweep figure."""
+    datasets = args.datasets.split(",")
+    seeds = _seeds(args.seeds)
+    radii = _floats(args.radii)
+    for dataset in datasets:
+        data_config = load_yaml(ROOT / "configs" / "data" / f"{dataset}.yaml")
+        stream = load_dataset(dataset, data_config, 0, root=ROOT)
+        stream = prepare_stream(stream, seeds[0])
+        if args.tasks is not None:
+            stream.tasks = stream.tasks[: args.tasks]
+        K = max(_max_row_norm(task.X_train) for task in stream.tasks)
+        # m_t is the per-task training-set size, not the number of tasks.
+        m = max(task.n_train for task in stream.tasks)
+        lam = _lambda_theorem(K, int(m), R=1.0)
+        for radius in radii:
+            for seed in seeds:
+                run_one(
+                    "e10_rsweep",
+                    dataset,
+                    "aklo",
+                    seed,
+                    args.tasks,
+                    {
+                        "project_radius": float(radius),
+                        "lambda": lam,
+                        "eta_schedule": "inverse",
+                        "eta_scale": lam,
+                        "meta_loss": "clipped_squared",
+                    },
+                    meta_loss="clipped_squared",
+                    current_loss="hinge",
+                    bounds=True,
+                    R=float(radius),
+                    tau=None,
+                    wandb_enabled=not args.no_wandb,
+                    extra={"R": float(radius), "lambda_thm": lam},
+                    run_suffix=f"R{radius:g}",
+                )
+    return 0
+
+
 def _e10_horizon(args: argparse.Namespace) -> int:
     """Run the horizon-mismatch sweep."""
     datasets = args.datasets.split(",")
@@ -599,6 +737,14 @@ def main(argv: list[str] | None = None) -> int:
     e9 = sub.add_parser("e9", parents=[common])
     e9.add_argument("--meta-losses", default=None)
 
+    e9_confidence = sub.add_parser("e9-confidence", parents=[common])
+    e9_confidence.add_argument("--meta-losses", default="squared,hinge")
+
+    factorial = sub.add_parser("e10-factorial", parents=[common])
+
+    rsweep = sub.add_parser("e10-rsweep", parents=[common])
+    rsweep.add_argument("--radii", default="1,2,5,10,25,45")
+
     horizon = sub.add_parser("e10-horizon", parents=[common])
     horizon.add_argument("--scales", default="0.25,0.5,1,2,4")
     horizon.add_argument("--meta-losses", default="squared")
@@ -617,6 +763,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "e9":
         return _e9(args)
+    if args.command == "e9-confidence":
+        return _e9_confidence(args)
+    if args.command == "e10-factorial":
+        return _e10_factorial(args)
+    if args.command == "e10-rsweep":
+        return _e10_rsweep(args)
     if args.command == "e10-horizon":
         return _e10_horizon(args)
     if args.command == "e10-theorem":

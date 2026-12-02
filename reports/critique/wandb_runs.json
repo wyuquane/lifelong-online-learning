@@ -1,0 +1,50 @@
+{
+  "e9_surrogate": {
+    "run_id": "cok296ig",
+    "run_dir": "C:\\Users\\HOANG\\Desktop\\giáo trình\\Machine Learning\\lifelong-online-learning\\wandb\\offline-run-20261128_114600-cok296ig\\files",
+    "n_runs": 120,
+    "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/cok296ig"
+  },
+  "e10_horizon": {
+    "run_id": "iusep3fa",
+    "run_dir": "C:\\Users\\HOANG\\Desktop\\giáo trình\\Machine Learning\\lifelong-online-learning\\wandb\\offline-run-20261128_114603-iusep3fa\\files",
+    "n_runs": 100,
+    "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/iusep3fa"
+  },
+  "e10_theorem": {
+    "run_id": "mjn3qvqt",
+    "run_dir": "C:\\Users\\HOANG\\Desktop\\giáo trình\\Machine Learning\\lifelong-online-learning\\wandb\\offline-run-20261128_114604-mjn3qvqt\\files",
+    "n_runs": 125,
+    "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/mjn3qvqt"
+  },
+  "e11_cover": {
+    "run_id": "chu349l1",
+    "run_dir": "C:\\Users\\HOANG\\Desktop\\giáo trình\\Machine Learning\\lifelong-online-learning\\wandb\\offline-run-20261128_114606-chu349l1\\files",
+    "n_runs": 200,
+    "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/chu349l1"
+  },
+  "e11_timing": {
+    "run_id": "69r36416",
+    "run_dir": "C:\\Users\\HOANG\\Desktop\\giáo trình\\Machine Learning\\lifelong-online-learning\\wandb\\offline-run-20261128_114607-69r36416\\files",
+    "n_runs": 50,
+    "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/69r36416"
+  },
+  "e9_confidence": {
+    "run_id": "u92p6g1a",
+    "run_dir": "C:\\Users\\HOANG\\Desktop\\giáo trình\\Machine Learning\\lifelong-online-learning\\wandb\\offline-run-20261201_230416-u92p6g1a\\files",
+    "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/u92p6g1a",
+    "n_runs": 40
+  },
+  "e10_factorial": {
+    "run_id": "8ck1efqk",
+    "run_dir": "C:\\Users\\HOANG\\Desktop\\giáo trình\\Machine Learning\\lifelong-online-learning\\wandb\\offline-run-20261202_131047-8ck1efqk\\files",
+    "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/8ck1efqk",
+    "n_runs": 240
+  },
+  "e10_rsweep": {
+    "run_id": "zuhmrvf6",
+    "run_dir": "C:\\Users\\HOANG\\Desktop\\giáo trình\\Machine Learning\\lifelong-online-learning\\wandb\\offline-run-20261202_131104-zuhmrvf6\\files",
+    "url": "https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/zuhmrvf6",
+    "n_runs": 60
+  }
+}

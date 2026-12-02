@@ -37,6 +37,11 @@ Invoke-Critique "E9 surrogate vs deployed" @(
     "--tasks", $tasks, "--meta-losses", "squared,hinge", "--bounds"
 )
 
+Invoke-Critique "E9 confidence bins" @(
+    "e9-confidence", "--datasets", "syn1,syn2", "--seeds", $seeds,
+    "--tasks", $tasks, "--meta-losses", "squared,hinge"
+)
+
 Invoke-Critique "E10 horizon" @(
     "e10-horizon", "--datasets", "syn1,syn3", "--seeds", $diagSeeds,
     "--tasks", $tasks, "--scales", "0.25,0.5,1,2,4",
@@ -48,8 +53,13 @@ Invoke-Critique "E10 theorem faithful" @(
     "--tasks", $tasks, "--radii", "1,2,5,10,25,45", "--bounds"
 )
 
-Invoke-Critique "E10 ablation" @(
-    "e10-ablation", "--seeds", $diagSeeds, "--tasks", $tasks
+Invoke-Critique "E10 factorial" @(
+    "e10-factorial", "--datasets", "syn1", "--seeds", $seeds, "--tasks", $tasks
+)
+
+Invoke-Critique "E10 R sweep" @(
+    "e10-rsweep", "--datasets", "syn1", "--seeds", $seeds, "--tasks", $tasks,
+    "--radii", "1,2,5,10,25,45"
 )
 
 Invoke-Critique "E11 cover diagnostics" @(

@@ -755,7 +755,7 @@ def main(argv: list[str] | None = None) -> int:
     ablation = sub.add_parser("e10-ablation", parents=[common])
 
     e11 = sub.add_parser("e11", parents=[common])
-    e11.add_argument("--taus", default="0,0.1,1,10,100")
+    e11.add_argument("--taus", default="0,0.1,0.3,1,3,10,20,30,50,70,100")
     e11.add_argument("--restart-ablation", action="store_true")
     e11.add_argument("--timing", action="store_true")
     e11.add_argument("--meta-losses", default="squared")

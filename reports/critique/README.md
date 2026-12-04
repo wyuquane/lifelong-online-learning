@@ -8,6 +8,7 @@ from Accumulated Knowledge* (Shui et al., TKDD 2023).
 | Tệp | Nội dung |
 | --- | --- |
 | [`phan-tich-va-phe-binh.md`](phan-tich-va-phe-binh.md) | Bài phân tích tiếng Việt đầy đủ: ba điểm mạnh, ba điểm yếu, ba hướng phát triển, thiết lập thực nghiệm và kết luận. Đây là nguồn cho poster. |
+| [`poster-noi-dung-a2.md`](poster-noi-dung-a2.md) | Nội dung copy-paste và bố cục gợi ý cho poster A2 dọc, gồm caption, số liệu và QR W&B cho bốn hình. |
 | [`results.md`](results.md) | Phụ lục số liệu: bảng tổng hợp theo bộ dữ liệu, chế độ meta loss, $\tau$, $R$; kèm tỉ lệ bao phủ của bound và AUC. |
 | [`figures/`](figures/) | Hình sẵn sàng cho poster: `e9_scale_syn1.png`, `e9_confidence.png`, `e9_anatomy.png`, `e10_attribution.png`, `e10_tradeoff.png`, `e10_rsweep.png`; các bản tách rời `e10_shapley.png` và `e10_ablation.png` giữ làm phụ lục, cùng các hình E9/E10/E11 cũ. Nhãn hình đang ở tiếng Việt (các hình mới) hoặc tiếng Anh (các hình cũ); có thể đổi nhãn khi dựng poster. |
 | `wandb_runs.json` | Mã run W&B của từng họ thực nghiệm, thư mục offline và số run tương ứng. Manifest chỉ chứa metadata; bản ghi chi tiết nằm trong `results/critique/`. |
@@ -60,8 +61,8 @@ python scripts/run_critique.py e10-factorial --datasets syn1 --seeds 0-9 --tasks
 python scripts/run_critique.py e10-rsweep --datasets syn1 --seeds 0-9 --tasks 50 --no-wandb
 python scripts/run_critique.py e10-horizon --datasets syn1,syn3 --seeds 0-4 --tasks 50 --scales 0.25,0.5,1,2,4 --meta-losses squared,hinge --no-wandb
 python scripts/run_critique.py e10-theorem --datasets syn1,syn3 --seeds 0-9 --tasks 50 --radii 1,2,5,10,25,45 --bounds --no-wandb
-python scripts/run_critique.py e11 --datasets syn1,syn2 --seeds 0-4 --tasks 50 --taus 0,0.1,1,10,100 --restart-ablation --meta-losses squared,hinge --bounds --no-wandb
-python scripts/run_critique.py e11 --datasets syn1,syn2 --seeds 0-4 --tasks 100 --taus 0,0.1,1,10,100 --timing --meta-losses hinge --no-wandb
+python scripts/run_critique.py e11 --datasets syn1,syn2 --seeds 0-4 --tasks 50 --taus 0,0.1,0.3,1,3,10,20,30,50,70,100 --restart-ablation --meta-losses squared,hinge --bounds --no-wandb
+python scripts/run_critique.py e11 --datasets syn1,syn2 --seeds 0-4 --tasks 100 --taus 0,0.1,0.3,1,3,10,20,30,50,70,100 --timing --meta-losses hinge --no-wandb
 
 # Bảng, hình và tracking offline
 python scripts/make_critique_report.py
@@ -75,6 +76,10 @@ python scripts/log_critique_to_wandb.py
   nghiệm**, ghi bảng run-level và các scalar trung bình.
 - Tám run tổng hợp đã được sync lên W&B; mã run, thư mục offline và URL nằm
   trong `wandb_runs.json`.
+- E11 hiện dùng grid 11 mốc: `buac3l5g` (cover, 440 run) và `ixaxyrh8`
+  (timing, 110 run); hai run cũ `chu349l1`, `69r36416` đã được tag
+  `superseded`, `replaced`. Bản local 5 mốc cũ được archive tại
+  `results/critique/_archive/20261203_e11_5tau/`.
 - 16 run lịch sử (8 run E9 lẻ 200-task + 8 aggregate cũ) đã được sync và gắn
   tag `legacy`, `superseded`; danh sách nằm trong `wandb_legacy_runs.json`.
   Run `ycia1fd0` bị lỗi transaction log đã được thay bằng `5v3a7zdi` và

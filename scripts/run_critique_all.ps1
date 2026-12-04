@@ -64,13 +64,13 @@ Invoke-Critique "E10 R sweep" @(
 
 Invoke-Critique "E11 cover diagnostics" @(
     "e11", "--datasets", "syn1,syn2", "--seeds", $diagSeeds,
-    "--tasks", "50", "--taus", "0,0.1,1,10,100",
+    "--tasks", "50", "--taus", "0,0.1,0.3,1,3,10,20,30,50,70,100",
     "--restart-ablation", "--meta-losses", "squared,hinge", "--bounds"
 )
 
 Invoke-Critique "E11 timing" @(
     "e11", "--datasets", "syn1,syn2", "--seeds", $diagSeeds,
-    "--tasks", "100", "--taus", "0,0.1,1,10,100",
+    "--tasks", "100", "--taus", "0,0.1,0.3,1,3,10,20,30,50,70,100",
     "--timing", "--meta-losses", "hinge"
 )
 

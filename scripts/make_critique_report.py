@@ -253,7 +253,7 @@ def figure_e9_scale_syn1(frame: pd.DataFrame) -> list[Path]:
     for offset, column, color, label in (
         (-1.5, "ace", "#2b6cb0", "ACE"),
         (-0.5, "deployed", "#38a169", "Mất mát hỗn hợp"),
-        (0.5, "surrogate", "#d69e2e", "Surrogate $CE_t$"),
+        (0.5, "surrogate", "#d69e2e", "Surrogate $CE_t / m_t$"),
         (1.5, "bound", "#c53030", "Bound / mẫu"),
     ):
         containers[label] = axis.bar(
@@ -1344,8 +1344,10 @@ def build() -> None:
         "`ACE` is the paper's metric (0/1 for classification, absolute for "
         "regression).  `deployed` is the current loss of the mixed prediction; "
         "`committee` is the Jensen-weighted loss of the two components; "
-        "`surrogate` is the theorem's `alpha * e_meta + (1-alpha) * l_current`; "
-        "`bound/m` is the proof reading of Theorem 1 per observation.  "
+        "`surrogate` is the theorem's `CE_t / m_t`, i.e. the per-sample mean "
+        "of `alpha * e_meta + (1-alpha) * l_current`; "
+        "`bound/m` is the proof reading of Theorem 1 per observation "
+        "(`bound_t / m_t`).  "
         "`AUC` is the probability that a higher per-sample loss ranks a sample "
         "with a deployed error above one without it; 0.5 is chance.\n"
     )

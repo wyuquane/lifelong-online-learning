@@ -261,7 +261,7 @@ $$
 $$
 tức bound của Hệ quả 1.2 **tệ hơn** bound của Định lý 1. Nó chỉ tốt hơn nếu $N$ nhỏ hơn khoảng $\log(t-1)/4$ — một điều kiện cực mạnh, thường chỉ đạt được khi $\tau$ rất lớn. Nhưng khi $\tau$ lớn, số hạng $2\tau\sum_i\alpha_i$ lại tăng. Không có bữa trưa miễn phí: không có $\tau$ nào vừa giữ $N$ nhỏ vừa giữ $2\tau$ nhỏ.
 
-Trong thực nghiệm E11 trên syn1 (50 nhiệm vụ, 5 hạt giống), với $\tau \le 1$ tập phủ chứa **98%** tri thức; với $\tau = 10$ còn **94,9%**; với $\tau = 100$ còn **50,9%** nhưng ACE tăng từ khoảng 17,1% lên 27,1% (hinge). Với hinge, C1.2/CE là 6,05–6,44 còn T1/CE là 2,81–2,92, tức bound của Hệ quả 1.2 lỏng hơn Định lý 1 khoảng **2,1–2,3 lần** ngay cả ở $\tau = 0{,}1$ và $1$. Với bình phương, cả hai tỉ số đều nhỏ hơn 1, tức cả hai bound đều bị vi phạm. Vậy “cải tiến” không những không cải thiện bound, mà còn làm nó lỏng hơn trong đúng vùng thực nghiệm của bài báo; và với loss bình phương, nó không còn là bound.
+Trong thực nghiệm E11 trên syn1 (50 nhiệm vụ, 5 hạt giống, grid 11 mốc), với $\tau \le 1$ tập phủ chứa **98%** tri thức; với $\tau = 10$ còn **94,9%**; $\tau = 20$ còn **89,4%**; $\tau = 30$ còn **83,6%**; $\tau = 50$ còn **73,8%**; $\tau = 70$ còn **63,7%**; $\tau = 100$ còn **50,9%** nhưng ACE tăng từ khoảng 17,1% lên 27,1% (hinge). Với hinge, C1.2/CE là 6,05–6,44 còn T1/CE là 2,81–2,92, tức bound của Hệ quả 1.2 lỏng hơn Định lý 1 khoảng **2,1–2,3 lần** ngay cả ở $\tau = 0{,}1$ và $1$. Với bình phương, cả hai tỉ số đều nhỏ hơn 1, tức cả hai bound đều bị vi phạm. Vậy “cải tiến” không những không cải thiện bound, mà còn làm nó lỏng hơn trong đúng vùng thực nghiệm của bài báo; và với loss bình phương, nó không còn là bound.
 
 #### 2.2.9. Tập phủ được xây trong không gian dự báo, nhưng lý thuyết định nghĩa trong không gian mất mát
 
@@ -336,7 +336,7 @@ AKLO chỉ cần một lượt qua dữ liệu, không cần lưu mẫu, không 
 
 ## 4. Ba điểm yếu đã được chứng minh bằng thực nghiệm
 
-Phần này là phần trọng tâm của giai đoạn 2. Mỗi điểm yếu gồm: phát biểu lý thuyết, thiết kế thực nghiệm, số liệu, và cách đọc. Hai điểm yếu được đề xuất cho poster là **Y1** và **Y3** (xem 4.4); **Y2** là điểm yếu thứ ba, được mô tả đầy đủ trong tài liệu này và trong README của kho.
+Phần này là phần trọng tâm của giai đoạn 2. Mỗi điểm yếu gồm: phát biểu lý thuyết, thiết kế thực nghiệm, số liệu, và cách đọc. Hai điểm yếu được đề xuất cho poster là **Y1** và **Y2** (xem 4.4); **Y3** là điểm yếu thứ ba, được mô tả đầy đủ trong tài liệu này và trong README của kho.
 
 ### 4.1. Y1 — Bảo đảm hoặc sai, hoặc rỗng: định lý không chặn sai số được báo cáo
 
@@ -420,17 +420,18 @@ Về giả định độ dài nhiệm vụ: thay đổi hệ số giả định 
 
 **Phát biểu.** AKLOMS được thiết kế để giảm số mô hình trong siêu dự báo khi số nhiệm vụ lớn. Nhưng (i) trong vùng $\tau$ mà hiệu năng còn giữ được, tập phủ chứa gần như toàn bộ tri thức; (ii) bound của Hệ quả 1.2 lỏng hơn Định lý 1; (iii) tiêu chí phủ dựa trên dự báo, không phải mất mát, nên với hàm mất mát bình phương nó không phủ được chuỗi mất mát; (iv) chi phí kiểm tra phủ là $O(t)$ mỗi mẫu, làm AKLOMS chạy **chậm hơn** AKLO.
 
-**Thiết kế.** E11 chạy AKLOMS trên syn1 và syn2, 50 nhiệm vụ, 5 hạt giống, $\tau \in \lbrace 0, 0{,}1, 1, 10, 100\rbrace $, hai meta loss (hinge và bình phương), có và không có khởi động lại. Một thí nghiệm thời gian riêng (100 nhiệm vụ) tắt việc ghi dự báo của toàn bộ thành viên để đo chi phí thật của thuật toán.
+**Thiết kế.** E11 chạy AKLOMS trên syn1 và syn2, 50 nhiệm vụ, 5 hạt giống, $\tau \in \lbrace 0, 0{,}1, 0{,}3, 1, 3, 10, 20, 30, 50, 70, 100\rbrace $, hai meta loss (hinge và bình phương), có và không có khởi động lại. Một thí nghiệm thời gian riêng (100 nhiệm vụ) tắt việc ghi dự báo của toàn bộ thành viên để đo chi phí thật của thuật toán.
 
 **Kết quả chính** (syn1, 50 nhiệm vụ, 5 hạt giống; bảng đầy đủ ở Phụ lục A):
 
 | $\tau$ | Tỉ lệ phủ | ACE (hinge) | ACE (bình phương) | Restarts / nhiệm vụ |
 | ---: | ---: | ---: | ---: | ---: |
-| 0 | 98,0% | 17,08% | 23,89% | 0,0 |
-| 0,1 | 98,0% | 17,16% | 23,83% | 0,97 |
-| 1 | 98,0% | 17,19% | 23,82% | 1,06 |
-| 10 | 94,9% | 17,44% | 24,03% | 1,36 |
-| 100 | 50,9% | 27,09% | 33,47% | 1,05 |
+| 0 | 98,0% | 17,08% | 23,89% | 0,00 |
+| 1 | 98,0% | 17,20% | 23,80% | 1,06 |
+| 10 | 94,9% | 17,58% | 23,98% | 1,36 |
+| 30 | 83,6% | 19,01% | 25,11% | 1,19 |
+| 70 | 63,7% | 23,57% | 29,59% | 1,07 |
+| 100 | 50,9% | 27,11% | 33,50% | 1,05 |
 
 So sánh bound (tỉ số trên $CE$, trung bình 5 hạt giống):
 
@@ -445,22 +446,23 @@ Thời gian (syn1, 100 nhiệm vụ, 100 mẫu/nhiệm vụ, không ghi thành v
 
 | $\tau$ | Giây / nhiệm vụ | Tỉ lệ phủ |
 | ---: | ---: | ---: |
-| 0 | 0,0037 | 99% |
-| 0,1 | 0,0075 | 99% |
-| 1 | 0,0094 | 99% |
-| 10 | 0,0073 | 95% |
-| 100 | 0,0066 | 50% |
+| 0 | 0,0256 | 99% |
+| 0,1 | 0,0421 | 99% |
+| 1 | 0,0366 | 99% |
+| 10 | 0,0464 | 95% |
+| 30 | 0,0399 | 84% |
+| 100 | 0,0370 | 50% |
 
-Các số tuyệt đối phụ thuộc máy; điều đáng đọc là **tỉ lệ**: $\tau>0$ chậm hơn $\tau=0$ khoảng 1,8–2,5 lần trên syn1 (1,6–1,8 lần trên syn2), dù ở $\tau=100$ tập phủ chỉ còn một nửa.
+Các số tuyệt đối phụ thuộc máy; điều đáng đọc là **tỉ lệ**: $\tau>0$ chậm hơn $\tau=0$ khoảng 1,4–1,8 lần trên syn1 (1,4–1,7 lần trên syn2), dù ở $\tau=100$ tập phủ chỉ còn một nửa.
 
 Đọc bảng:
 
-- **Không có nén ở vùng hiệu năng tốt.** Với $\tau \le 10$, tập phủ vẫn giữ 94,9–98,0% mô hình; ACE gần như không đổi. Chỉ khi $\tau=100$ tập phủ mới giảm còn 50,9%, nhưng ACE tăng từ 17,1% lên 27,1% (hinge) hoặc 23,8% lên 33,5% (bình phương) — một cái giá quá lớn cho việc giảm một nửa số mô hình. Bài báo nói “giảm còn 20–30% mà mất rất ít hiệu năng”; chúng tôi không tái hiện được vùng đó.
+- **Không có nén ở vùng hiệu năng tốt.** Với $\tau \le 3$, tập phủ vẫn giữ 97,8–98,0% mô hình; $\tau=10$ còn 94,9%; $\tau=30$ còn 83,6%; $\tau=100$ còn 50,9%, nhưng ACE tăng từ 17,1% lên 27,1% (hinge) hoặc 23,8% lên 33,5% (bình phương) — một cái giá quá lớn cho việc giảm một nửa số mô hình. Bài báo nói “giảm còn 20–30% mà mất rất ít hiệu năng”; chúng tôi không tái hiện được vùng đó.
 - **Với hinge, bound của Hệ quả 1.2 lỏng hơn Định lý 1.** Ở $\tau=0{,}1$ và $1$, C1.2/CE là 6,05–6,44, còn T1/CE là 2,81–2,92; tức C1.2 lỏng hơn T1 khoảng 2,1–2,3 lần. Con số này dùng $|\Lambda_t|$ làm surrogate cho $N(\tau,S_t)$; vì $|\Lambda_t| \le N(\tau,S_t)$ theo định nghĩa, tỉ số thật còn **lớn hơn**, tức bound còn lỏng hơn. Nguyên nhân: số hạng $2\sqrt{N\log N\sum\alpha}$ lớn hơn $\sqrt{2\log(t-1)\sum\alpha}$ khi $N$ gần $t$. “Cải tiến” chỉ có lợi nếu $N$ nhỏ hơn khoảng $\log(t-1)/4$, nhưng trong thực nghiệm $N$ gần như bằng $t$.
 - **Với bình phương, cả hai bound đều bị vi phạm.** C1.2/CE là 0,75 và T1/CE là 0,73 ở $\tau=0{,}1$ và $1$; cả hai nhỏ hơn 1, tức $CE$ thực tế lớn hơn bound. Điều này nhất quán với Y1: trong cấu hình không chiếu $R$, bình phương phá vỡ giả thiết bị chặn, và mọi bound dựa trên nó đều không còn đúng.
 - **Phủ dự báo không phủ mất mát.** Với bình phương, 45,7% cặp mô hình (syn1) và 54,8% (syn2) gần nhau về dự báo nhưng xa nhau về mất mát ở $\tau=100$. Đây là lỗi của tiêu chí $\tau$, không phải của việc chọn $\tau$ chưa tốt.
 - **Restart không cần thiết cho hiệu năng.** Bỏ khởi động lại (giữ $E$ và $\beta$, chỉ thêm hàng 0 cho thành viên mới) cho ACE gần như y hệt: chênh lệch dưới 0,1 điểm phần trăm ở mọi $\tau$ trên syn1 và syn2. Vậy restart là một chi tiết chưa được lý thuyết hóa, nhưng không phải nguồn gốc của hiệu năng.
-- **Chạy chậm hơn, không nhanh hơn.** $\tau>0$ chậm hơn $\tau=0$ khoảng 1,8–2,5 lần trên syn1 (1,6–1,8 lần trên syn2), vì mỗi mẫu phải dự báo toàn bộ tri thức để kiểm tra phủ. Ở $\tau=100$, dù tập phủ chỉ còn 50%, thời gian vẫn cao hơn $\tau=0$. Bài báo nói chi phí so sánh “gần như không đáng kể”; trong một hiện thực vector hóa, nó là chi phí lớn nhất.
+- **Chạy chậm hơn, không nhanh hơn.** $\tau>0$ chậm hơn $\tau=0$ khoảng 1,4–1,8 lần trên syn1 (1,4–1,7 lần trên syn2), vì mỗi mẫu phải dự báo toàn bộ tri thức để kiểm tra phủ. Ở $\tau=100$, dù tập phủ chỉ còn 50%, thời gian vẫn cao hơn $\tau=0$. Bài báo nói chi phí so sánh “gần như không đáng kể”; trong một hiện thực vector hóa, nó là chi phí lớn nhất.
 
 **Kết luận cho Y3.** AKLOMS không phải là một “cải tiến hiệu quả” trong vùng thực nghiệm của bài báo: nó không nén được nhiều (98% mô hình vẫn được giữ ở $\tau \le 1$), bound không chặt hơn (với hinge, C1.2 lỏng hơn T1 khoảng 2,1–2,3 lần; với bình phương, cả hai bound đều bị vi phạm), tiêu chí phủ sai không gian (45,7–54,8% cặp “gần dự báo, xa mất mát”), và chi phí kiểm tra làm nó chậm hơn. Đây là một lỗ hổng về **tính phức tạp và tính tổng quát**, không chỉ về bound.
 
@@ -740,28 +742,40 @@ A–F được suy trực tiếp từ các ô factorial đã sửa $m_t=100$; F 
 
 | $\tau$ | Phủ | ACE hinge | ACE bình phương | Restarts | C1.2/CE hinge | T1/CE hinge | C1.2/CE bình phương | T1/CE bình phương |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 98,0% | 17,08 | 23,89 | 0,0 | – | 3,25 | – | 0,80 |
-| 0,1 | 98,0% | 17,16 | 23,83 | 0,97 | 6,05 | 2,92 | 0,75 | 0,73 |
-| 1 | 98,0% | 17,19 | 23,82 | 1,06 | 6,44 | 2,81 | 0,75 | 0,73 |
-| 10 | 94,9% | 17,44 | 24,03 | 1,36 | – | – | – | – |
-| 100 | 50,9% | 27,09 | 33,47 | 1,05 | – | – | – | – |
+| 0 | 98,0% | 17,08 | 23,89 | 0,00 | – | 3,25 | – | 0,80 |
+| 0,1 | 98,0% | 17,16 | 23,84 | 0,97 | 6,05 | 2,92 | 0,75 | 0,73 |
+| 0,3 | 98,0% | 17,16 | 23,82 | 0,99 | – | – | – | – |
+| 1 | 98,0% | 17,20 | 23,80 | 1,06 | 6,44 | 2,81 | 0,75 | 0,73 |
+| 3 | 97,8% | 17,38 | 23,83 | 1,24 | – | – | – | – |
+| 10 | 94,9% | 17,58 | 23,98 | 1,36 | – | – | – | – |
+| 20 | 89,4% | 18,15 | 24,57 | 1,30 | – | – | – | – |
+| 30 | 83,6% | 19,01 | 25,11 | 1,19 | – | – | – | – |
+| 50 | 73,8% | 20,66 | 26,38 | 1,10 | – | – | – | – |
+| 70 | 63,7% | 23,57 | 29,59 | 1,07 | – | – | – | – |
+| 100 | 50,9% | 27,11 | 33,50 | 1,05 | – | – | – | – |
 
 ### A.6. E11 — phủ dự báo so với packing mất mát (syn1, $\tau=100$)
 
 | Meta loss | Phủ dự báo | Packing dự báo $2\tau$ | Packing mất mát $2\tau$ | Cặp “gần dự báo, xa mất mát” |
 | --- | ---: | ---: | ---: | ---: |
-| hinge | 11,8 | 3,9 | 3,1 | 0% |
-| bình phương | 11,8 | 3,9 | 25,5 | 45,7% |
+| hinge | 11,84 | 3,86 | 3,10 | 0% |
+| bình phương | 11,84 | 3,86 | 25,50 | 45,7% |
 
 ### A.7. E11 — thời gian (syn1, 100 nhiệm vụ, 5 hạt giống)
 
 | $\tau$ | Giây/nhiệm vụ | Phủ |
 | ---: | ---: | ---: |
-| 0 | 0,0037 | 99% |
-| 0,1 | 0,0075 | 99% |
-| 1 | 0,0094 | 99% |
-| 10 | 0,0073 | 95% |
-| 100 | 0,0066 | 50% |
+| 0 | 0,0256 | 99,0% |
+| 0,1 | 0,0421 | 99,0% |
+| 0,3 | 0,0416 | 99,0% |
+| 1 | 0,0366 | 99,0% |
+| 3 | 0,0423 | 98,7% |
+| 10 | 0,0464 | 95,0% |
+| 20 | 0,0360 | 89,4% |
+| 30 | 0,0399 | 83,6% |
+| 50 | 0,0398 | 73,5% |
+| 70 | 0,0394 | 63,5% |
+| 100 | 0,0370 | 50,4% |
 
 ### A.8. Kho run
 
@@ -773,10 +787,10 @@ A–F được suy trực tiếp từ các ô factorial đã sửa $m_t=100$; F 
 | e10_theorem | 125 | 0–9 | syn1, syn3 | [`mjn3qvqt`](https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/mjn3qvqt) |
 | e10_factorial | 240 | 0–9 | syn1 | [`8ck1efqk`](https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/8ck1efqk) |
 | e10_rsweep | 60 | 0–9 | syn1 | [`zuhmrvf6`](https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/zuhmrvf6) |
-| e11_cover | 200 | 0–4 | syn1, syn2 | [`chu349l1`](https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/chu349l1) |
-| e11_timing | 50 | 0–4 | syn1, syn2 | [`69r36416`](https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/69r36416) |
+| e11_cover | 440 | 0–4 | syn1, syn2 | [`buac3l5g`](https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/buac3l5g) |
+| e11_timing | 110 | 0–4 | syn1, syn2 | [`ixaxyrh8`](https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/ixaxyrh8) |
 
-Các mã run ở trên đã được sync lên W&B (link tương ứng); bản gốc offline vẫn nằm trong `wandb/offline-run-*` và thư mục được ghi trong `reports/critique/wandb_runs.json`. E9 có 120 tệp JSON (ITOL được chạy ở cả hai nhánh meta loss); bảng E9 trong `results.md` bỏ bản trùng ITOL nên còn 100 dòng. Ablation A–F được suy từ `e10_factorial` (10 hạt giống), không dùng run `e10_ablation` 5 hạt giống cũ; run cũ vẫn còn trong lịch sử W&B nhưng không còn được dùng.
+Các mã run ở trên đã được sync lên W&B (link tương ứng); bản gốc offline vẫn nằm trong `wandb/offline-run-*` và thư mục được ghi trong `reports/critique/wandb_runs.json`. E9 có 120 tệp JSON (ITOL được chạy ở cả hai nhánh meta loss); bảng E9 trong `results.md` bỏ bản trùng ITOL nên còn 100 dòng. Ablation A–F được suy từ `e10_factorial` (10 hạt giống), không dùng run `e10_ablation` 5 hạt giống cũ; run cũ vẫn còn trong lịch sử W&B nhưng không còn được dùng. E11 dùng grid 11 mốc; hai run cũ `chu349l1` và `69r36416` đã được tag `superseded` và `replaced`, không còn là nguồn chính.
 
 ## Phụ lục B. Điểm mạnh trên dữ liệu thực (giai đoạn 1)
 

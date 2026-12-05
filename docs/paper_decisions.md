@@ -60,7 +60,7 @@ Total: `3 + 1 + 4 + 11 + 3 + 3 + 2 + 1 = 28`.
 | `alpha` decay | Non-increasing, `Delta_alpha = 0.001` | Decreases by `delta_alpha` after every observation, clipped at 0 | Matches the algorithm. |
 | `epsilon` indexing | `sqrt(log(t-1) / (2 sum_i alpha_i))` | `sqrt(log(max(1, task_index)) / (2 sum_i alpha_i))` | `task_index` is zero-based; paper task number is `task_index + 1`. The second task has `epsilon=0`. |
 | Classification prediction | `sign(w^T x)` | `sign(w^T x)`, with `sign(0)=+1` | The paper does not define the tie; this convention is documented in the code and tests. |
-| Meta loss, classification | Square loss `(y - y_hat)^2` | **Hinge loss** | Section 6 says square loss, but Algorithm 2, the bounded-loss theory, and the reported numbers point to a classification loss. Squared raw predictions gave about 25% ACE on `syn1`; hinge gave about 12%, close to the paper's 10.10%. The choice is configurable via `meta_loss`. |
+| Meta loss, classification | Square loss `(y - y_hat)^2` | **Hinge loss** | Section 6 says squared, but that violates Theorem 1's `e in [0,1]` assumption (on `±1` labels squared is in `{0,4}` even for ideal `±1` members) and gives about 23.4% ACE on `syn1` (E9, 50 tasks); hinge, the paper's classification loss, gives about 17.1% (12.3% on the 200-task E1) versus the paper's 10.10%. Hinge is a pragmatic convex surrogate, not a literal instantiation of the bound; `clipped_squared` is the theory-faithful option. The choice is configurable via `meta_loss`. |
 | Meta loss, regression | Square loss | Squared loss | Matches the paper. |
 | AKLOMS `tau` | Different `tau` per task/dataset | One `tau` per dataset, swept in E6/E7/E8 | The paper says different `tau` values are used for different scenarios but does not give a rule. The **absolute** `tau` values are not comparable across implementations: the cover test uses raw prediction differences, whose scale depends on the dataset and weight norm. On `syn1`/`syn2` and the E7 streams the cover is 97–99.8% for `tau <= 1` and 83–88% at `tau=25`; `tau=100` drops it to 50.4% on `syn1` and 25.1% on `syn2`. The paper's Figure 7 reports much smaller model ratios but does not give the `tau` values behind panel (b). We therefore compare trends, not the exact `tau` axis. |
 | AKLOMS cover | `2*tau` packing, random initial member | One random member at task start; add previous models at least `2*tau` away from the cover | Follows Algorithm 3. The current task's model is appended to the knowledge base after the task, not used in the cover during that task. |
@@ -196,9 +196,9 @@ failures:
 2. **Regression ACEs are much lower than the paper's** for `syn3`, `syn4`, and
    London. The paper's `syn3` values are worse than predicting zero (e.g.
    Unif_Sum 27.69), which is difficult to reconcile with the stated absolute
-   loss and data scale. Our values (e.g. AKLO 1.06 on `syn3`) are internally
-   consistent with the generated targets. This remains an unresolved
-   inconsistency in the paper's reported numbers.
+   loss and data scale. Our values (e.g. AKLO 0.96 on `syn3`, ten-seed mean;
+   seed 0 is 1.06) are internally consistent with the generated targets. This
+   remains an unresolved inconsistency in the paper's reported numbers.
 3. **E3 uses method-specific predictors.** ITOL, AKLO, TranOL and OTB are
    evaluated with frozen per-task snapshots, TOL with its final online model,
    and Unif_Sum with the average of all task snapshots. This hybrid protocol
@@ -210,7 +210,8 @@ failures:
 
 ## 8. Repository and W&B conventions
 
-* Branch: `repro/aklo`; `main` is not pushed to.
+* Branch: `empirical-demonstration` (phase 2); the phase-1 reproduction is
+  preserved on `repro/aklo`; `main` is not used for development.
 * W&B project: `AKLO-lifelong-online-learning`, entity `AI-Athena-Lab`,
   online mode, no artifacts.
 * Every run logs its config, per-task metrics, sample-level running ACE, and

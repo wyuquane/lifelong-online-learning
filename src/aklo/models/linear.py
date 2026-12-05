@@ -69,17 +69,66 @@ class OnlineLinearModel:
         loss: str = "hinge",
         eta: float = 1.0,
         lambda_: float = 0.001,
+        eta_schedule: str = "constant",
+        project_radius: float | None = None,
+        eta_lambda: float | None = None,
     ) -> None:
-        """Initialize an all-zero predictor with the chosen loss and rates."""
+        """Initialize an all-zero predictor with the chosen loss and rates.
+
+        ``eta_schedule="inverse"`` implements the theorem's
+        ``eta_i = 1 / (i * lambda)`` schedule; the default keeps the constant
+        Section 6 learning rate.  ``project_radius`` enables the Euclidean
+        projection onto ``||w|| <= project_radius`` after every update, which
+        the theorem assumes but the Section 6 implementation omits.
+        ``eta_lambda`` overrides the scale used by the inverse schedule
+        without changing the regularization strength ``lambda_``; this is used
+        by the factorial design to separate the learning-rate schedule from the
+        lambda assumption.
+        """
         if loss not in {"hinge", "absolute"}:
             raise ValueError(f"Unknown loss: {loss}")
+        if eta_schedule not in {"constant", "inverse"}:
+            raise ValueError(f"Unknown eta schedule: {eta_schedule}")
         self.dim = int(dim)
         self.loss = loss
         self.eta = float(eta)
         self.lambda_ = float(lambda_)
+        self.eta_schedule = eta_schedule
+        self.eta_lambda = None if eta_lambda is None else float(eta_lambda)
+        self.project_radius = (
+            None if project_radius is None else float(project_radius)
+        )
         self.u = np.zeros(self.dim, dtype=np.float64)
         self.s = 1.0
         self.n_updates = 0
+
+    def effective_eta(self) -> float:
+        """Return the learning rate for the next update.
+
+        The theorem-faithful schedule uses the one-based step count within the
+        task, ``eta_i = 1 / (i * lambda)``.  The constant schedule returns the
+        configured ``eta``.  When ``eta_lambda`` is set, it replaces
+        ``lambda_`` in the inverse schedule only.
+        """
+        if self.eta_schedule == "inverse":
+            step = float(self.n_updates + 1)
+            scale = self.eta_lambda if self.eta_lambda is not None else self.lambda_
+            if scale <= 0.0:
+                return self.eta
+            return 1.0 / (step * scale)
+        return self.eta
+
+    def project(self) -> None:
+        """Project the effective weights onto the configured Euclidean ball.
+
+        The lazy representation stores ``w = s * u``, so scaling ``u`` by
+        ``R / ||w||`` is enough.  When no radius is configured this is a no-op.
+        """
+        if self.project_radius is None:
+            return
+        norm = abs(self.s) * float(np.linalg.norm(self.u))
+        if norm > self.project_radius > 0.0:
+            self.u *= self.project_radius / norm
 
     def predict(self, x: Any) -> float:
         """Return the current linear prediction for one observation."""
@@ -87,7 +136,7 @@ class OnlineLinearModel:
 
     def _apply_decay(self) -> None:
         """Apply the lazy weight decay to the scale factor ``s``."""
-        decay = 1.0 - self.lambda_ * self.eta
+        decay = 1.0 - self.lambda_ * self.effective_eta()
         if decay <= 0.0:
             self.u.fill(0.0)
             self.s = 1.0
@@ -127,7 +176,10 @@ class OnlineLinearModel:
         self._apply_decay()
         if coefficient != 0.0:
             indices, values = _nonzero(x)
-            self.u[indices] -= self.eta * coefficient * values / self.s
+            self.u[indices] -= (
+                self.effective_eta() * coefficient * values / self.s
+            )
+        self.project()
         self.n_updates += 1
 
     def snapshot(self, task_id: str | None = None, category: str | None = None) -> LinearSnapshot:

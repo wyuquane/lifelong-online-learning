@@ -89,6 +89,8 @@ class MetaHypothesis:
         """Return the per-member loss vector for one observation."""
         if self.loss == "squared":
             return (y - predictions) ** 2
+        if self.loss == "clipped_squared":
+            return np.clip((y - predictions) ** 2, 0.0, 1.0)
         if self.loss == "hinge":
             return np.maximum(0.0, 1.0 - y * predictions)
         if self.loss == "absolute":

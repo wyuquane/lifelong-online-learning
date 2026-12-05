@@ -45,6 +45,20 @@ class WandbLogger:
             return None
         return getattr(self.run, "url", None)
 
+    @property
+    def run_id(self) -> str | None:
+        """Return the W&B run identifier, or ``None`` when disabled."""
+        if self.run is None:
+            return None
+        return getattr(self.run, "id", None)
+
+    @property
+    def run_dir(self) -> str | None:
+        """Return the local W&B run directory, or ``None`` when disabled."""
+        if self.run is None:
+            return None
+        return getattr(self.run, "dir", None)
+
     def init(self) -> None:
         """Start a W&B run, falling back to local-only mode on failure.
 

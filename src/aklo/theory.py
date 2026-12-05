@@ -29,6 +29,7 @@ Two important caveats are reported by the analysis rather than hidden:
 from __future__ import annotations
 
 import math
+import time
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
@@ -63,6 +64,8 @@ def loss_values(
         return np.abs(y - p)
     if loss == "squared":
         return (y - p) ** 2
+    if loss == "clipped_squared":
+        return np.clip((y - p) ** 2, 0.0, 1.0)
     if loss == "zero_one":
         return (np.where(p >= 0.0, 1.0, -1.0) != y).astype(np.float64)
     raise ValueError(f"Unknown loss: {loss}")
@@ -114,6 +117,11 @@ class TaskTrace:
     cover_indices: list[int]
     knowledge_size: int
     n_features: int
+    epsilon: np.ndarray
+    beta: np.ndarray
+    restarts: np.ndarray
+    cover_seconds: np.ndarray
+    meta_predict_seconds: np.ndarray
 
     @property
     def n_samples(self) -> int:
@@ -134,6 +142,7 @@ def trace_stream(
     model_overrides: dict[str, Any] | None = None,
     max_tasks: int | None = None,
     track_norms: bool | None = None,
+    trace_members: bool = True,
 ) -> list[TaskTrace]:
     """Run one learner and record the per-sample quantities used by the theory checks.
 
@@ -153,6 +162,10 @@ def trace_stream(
         Limit the trace to the first ``max_tasks`` tasks.
     track_norms : bool | None, optional
         Record weight norms; defaults to true only for at most 2000 features.
+    trace_members : bool, optional
+        Record the predictions of every knowledge-base member.  Disable this
+        for timing runs: member prediction is not part of the learner's own
+        per-sample cost and would otherwise inflate ``train_seconds``.
 
     Returns
     -------
@@ -201,36 +214,63 @@ def trace_stream(
         current_pred = np.empty(m, dtype=np.float64)
         meta_pred = np.empty(m, dtype=np.float64)
         final_pred = np.empty(m, dtype=np.float64)
-        member_pred = np.empty((m, len(members)), dtype=np.float64)
+        member_pred = np.empty(
+            (m, len(members) if trace_members else 0), dtype=np.float64
+        )
         weight_norm = np.zeros(m, dtype=np.float64)
         cover_size = np.zeros(m, dtype=np.int64)
+        epsilon = np.zeros(m, dtype=np.float64)
+        beta = np.zeros(
+            (m, len(members) if trace_members else 0), dtype=np.float64
+        )
+        restarts = np.zeros(m, dtype=np.int64)
+        cover_seconds = np.zeros(m, dtype=np.float64)
+        meta_predict_seconds = np.zeros(m, dtype=np.float64)
+        meta_elapsed = 0.0
 
         for index in range(m):
             x = _row(task.X_train, index)
             current_pred[index] = model.current.predict(x)
+            meta_model = getattr(model, "meta", None)
+            meta_start = time.perf_counter()
             meta_pred[index] = (
-                model.meta.predict(x) if model.meta is not None else 0.0
+                meta_model.predict(x) if meta_model is not None else 0.0
             )
-            alpha[index] = model.alpha
+            meta_elapsed += time.perf_counter() - meta_start
+            alpha[index] = model.alpha if hasattr(model, "alpha") else 0.0
+            epsilon[index] = float(getattr(model, "epsilon", 0.0))
             final_pred[index] = (
                 alpha[index] * meta_pred[index]
                 + (1.0 - alpha[index]) * current_pred[index]
             )
-            if len(members):
+            if trace_members and len(members):
                 member_pred[index] = _predict_rows(member_matrix, x)
+            if meta_model is not None and trace_members:
+                cover = list(getattr(model, "cover_indices", []))
+                if cover and len(meta_model.beta) == len(cover):
+                    beta[index, cover] = meta_model.beta
+                elif len(meta_model.beta) == len(members):
+                    beta[index] = meta_model.beta
 
             norm_before = model.current.norm() if track_norms else 0.0
             model.update(x, y[index])
             norm_after = model.current.norm() if track_norms else 0.0
             weight_norm[index] = max(norm_before, norm_after)
             cover_size[index] = len(getattr(model, "cover_indices", []))
+            restarts[index] = int(getattr(model, "restarts", 0))
+            cover_seconds[index] = float(
+                getattr(model, "last_cover_seconds", 0.0)
+            )
+            meta_predict_seconds[index] = meta_elapsed
 
         model.end_task()
 
-        current_loss = loss_values(y, current_pred, model.loss)
-        meta_loss = loss_values(y, meta_pred, model.meta_loss)
-        if len(members):
-            member_loss = loss_values(y[:, None], member_pred, model.meta_loss)
+        current_loss = loss_values(y, current_pred, getattr(model, "loss", "hinge"))
+        meta_loss = loss_values(y, meta_pred, getattr(model, "meta_loss", "squared"))
+        if member_pred.shape[1]:
+            member_loss = loss_values(
+                y[:, None], member_pred, getattr(model, "meta_loss", "squared")
+            )
         else:
             member_loss = np.zeros((m, 0), dtype=np.float64)
 
@@ -253,6 +293,11 @@ def trace_stream(
                 cover_indices=list(getattr(model, "cover_indices", [])),
                 knowledge_size=len(members),
                 n_features=stream.n_features,
+                epsilon=epsilon,
+                beta=beta,
+                restarts=restarts,
+                cover_seconds=cover_seconds,
+                meta_predict_seconds=meta_predict_seconds,
             )
         )
     return traces

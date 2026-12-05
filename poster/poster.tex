@@ -1,0 +1,358 @@
+﻿% Gemini theme — adapted for a two-column A2 portrait poster.
+% https://github.com/anishathalye/gemini
+
+\documentclass[final]{beamer}
+
+% ====================
+% Packages
+% ====================
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[size=custom,width=42,height=59.4,scale=0.62]{beamerposter}
+\usetheme{gemini}
+\usecolortheme{gemini}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{anyfontsize}
+\usepackage{ragged2e}
+\linespread{1.0}
+
+% ====================
+% Colors and fonts
+% ====================
+
+\definecolor{keyband}{RGB}{232, 244, 255}
+\definecolor{crimson}{RGB}{158, 42, 43}
+\definecolor{ink}{RGB}{30, 34, 40}
+\definecolor{muted}{RGB}{90, 98, 110}
+
+% Lato Light is elegant but too thin at poster-body size; use Regular.
+\setsansfont{Lato}[
+  UprightFont=*-Regular,
+  ItalicFont=*-Italic,
+  BoldFont=*-Bold,
+  BoldItalicFont=*-BoldItalic
+]
+
+% The static Raleway family is not installed; use Lato for headings so real
+% bold weights are available instead of a synthesised regular.
+\setbeamerfont{headline}{family=\Lato}
+\setbeamerfont{headline title}{family=\Lato,size=\Huge,series=\bfseries}
+\setbeamerfont{headline author}{family=\Lato,size=\Large}
+\setbeamerfont{headline institute}{family=\Lato,size=\normalsize}
+\setbeamerfont{block title}{family=\Lato,size=\large,series=\bfseries}
+\setbeamerfont{heading}{family=\Lato,series=\bfseries}
+\setbeamerfont{footline}{family=\Lato,size=\footnotesize}
+
+\setbeamercolor{qrb}{bg=keyband,fg=ink}
+\setbeamercolor{conclusionbox}{bg=darkblue,fg=white}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{block title}{fg=darkblue,bg=white}
+\setbeamercolor{block body}{fg=ink,bg=white}
+\setbeamercolor{block title alerted}{fg=darkblue,bg=lightblue}
+\setbeamercolor{block body alerted}{fg=ink,bg=lightblue}
+\setbeamercolor{block title example}{fg=darkblue,bg=lightgray}
+\setbeamercolor{block body example}{fg=ink,bg=lightgray}
+
+% Tighten the gap between stacked blocks.
+\setbeamertemplate{block end}
+{
+  \end{beamercolorbox}
+  \vspace*{0.9ex}
+}
+\setbeamertemplate{block alerted end}
+{
+  \end{adjustwidth}
+  \vskip1ex
+  \end{beamercolorbox}
+  \vspace*{0.9ex}
+}
+\setbeamertemplate{block example end}
+{
+  \end{adjustwidth}
+  \vskip1ex
+  \end{beamercolorbox}
+  \vspace*{0.9ex}
+}
+
+% ====================
+% Lengths (two columns, A2 portrait)
+% ====================
+
+\newlength{\sepwidth}
+\newlength{\colwidth}
+\setlength{\sepwidth}{0.035\paperwidth}
+\setlength{\colwidth}{0.4625\paperwidth}
+
+\newcommand{\separatorcolumn}{\begin{column}{\sepwidth}\end{column}}
+
+% ====================
+% Helpers
+% ====================
+
+\newcommand{\bad}[1]{\textbf{\color{crimson}#1}}
+\newcommand{\good}[1]{\textbf{\color{darkblue}#1}}
+
+\newcommand{\figimg}[2][0.80]{%
+  \par\noindent\makebox[\linewidth][c]{%
+    \includegraphics[width=#1\linewidth]{figures/#2}}%
+  \par
+}
+
+\newcommand{\figcaption}[1]{%
+  \par\vspace{0.25ex}{\footnotesize\justifying #1\par}%
+}
+
+% Equal-width cells keep every QR square and every gap identical.
+\newcommand{\qcell}[1]{\makebox[2.12cm][c]{#1}}
+
+% ====================
+% Title
+% ====================
+
+\title{%
+  {\fontsize{42}{48}\selectfont Định lý không bảo đảm cho hiệu năng thực tế}%
+}
+
+\author{Lê Huy Hoàng \quad·\quad Đỗ Lê Phong Phú \quad·\quad Nhóm 11 \quad·\quad 24TNT}
+
+\institute[shortinst]{\emph{Lifelong Online Learning from Accumulated Knowledge}}
+
+\footercontent{%
+  \href{https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning}{W\&B công khai: AI-Athena-Lab/AKLO-lifelong-online-learning}}
+
+% ====================
+% Body
+% ====================
+
+\begin{document}
+
+\begin{frame}[t]
+
+\begin{columns}[t]
+\hspace*{0.017\paperwidth}
+
+% ======================================================================
+% LEFT COLUMN
+% ======================================================================
+\begin{column}{\colwidth}
+\linespread{1.10}\selectfont
+
+  \begin{block}{01 · ĐỊNH LÝ 1}
+
+    {\footnotesize\itshape Định lý 1 (Accumulating Error Bound For the Task $t$).}\\[0.5ex]
+    {\small
+    Giả sử $\|w\|\le R$, $\alpha_1=1$, $0\le\alpha_{i+1}\le\alpha_i\le1$;
+    $\ell(t,\cdot)$ lồi, $K$-Lipschitz; $e(t,\cdot)$ lồi và bị chặn trong $[0,1]$. Đặt
+    \[
+      \lambda=\frac{K}{R}\sqrt{\frac{\log m_t+1}{m_t}},\qquad
+      \eta_i=\frac{1}{i\lambda},\qquad
+      \epsilon_i=\sqrt{\frac{\log(t-1)}{2\sum_{i=1}^{m_t}\alpha_i}}.
+    \]
+    Với
+    $CE_t=\sum_{i=1}^{m_t}\bigl[\alpha_i e_{t,i}(k_t)+(1-\alpha_i)\ell_{t,i}(f_t)\bigr]$,
+    ta có
+    \begin{align*}
+      CE_t \le {}&
+      \sum_{i=1}^{m_t}\alpha_i e_{t,i}(f^\star)
+      +\sum_{i=1}^{m_t}(1-\alpha_i)\ell_{t,i}(w^\star)\\
+      &+\sqrt{2\log(t-1)\sum_{i=1}^{m_t}\alpha_i}
+      +\sum_{i=1}^{m_t}(1-\alpha_i)KR\sqrt{\frac{\log(m_t)+1}{m_t}},
+    \end{align*}
+    }
+    {\footnotesize
+    trong đó $w^\star=\arg\min_{\|w\|\le R}\sum_i\ell_{t,i}(w)$,\quad
+    $f^\star=\arg\min_{f\in\{f_1,\dots,f_{t-1}\}}\sum_i e_{t,i}(f)$.}
+
+  \end{block}
+
+  \begin{alertblock}{02 · HẠN CHẾ 1 — ĐỊNH LÝ CHẶN SAI ĐẠI LƯỢNG}
+
+    {\small
+    \textbf{Định lý không chặn được ACE:} Chuỗi bất đẳng thức
+    ``$CE_t\to C_t$ (committee loss) $\to D_t$ (deployed loss) $\to$ ACE''
+    không hoàn chỉnh vì không có bất đẳng thức giữa $CE_t$ với $C_t$; chỉ
+    $D_t\le C_t$ (Jensen) và $ACE\le D_t$ là có cơ sở. Không có chứng minh nào
+    cho rằng $ACE\le CE_t$. Bound còn là tổng hai oracle nên định lý không
+    chứng minh tri thức từ tác vụ cũ có ích. Về mặt lý thuyết, định lý không sai
+    nhưng định lý không áp dụng được vào thuật toán hoặc không có ý nghĩa.}
+
+    {\small
+    \textbf{Chỗ đứt gãy.} Bước $e^2\le e$ chỉ đúng khi $0\le e\le1$. Mục 6 trong bài báo dùng
+    squared loss cho meta-predictor nên $e>1$ ở \bad{94,8\%} mẫu, khi đó, bound
+    nhỏ hơn $CE_t$ ở \bad{94,9\%} nhiệm vụ syn1. Với hinge loss, bound lớn hơn
+    $CE_t$ ở 100\% nhiệm vụ syn1 nhưng bound không có ý nghĩa vì bound lớn gấp
+    \bad{106,6 lần} ACE và bằng \bad{18,1 lần} bound tầm thường.}
+
+    \vspace{0.2ex}
+    \figimg[0.96]{e9_scale_syn1.png}
+    \figcaption{\textbf{Hình 1.} Trên syn1, với squared loss cho meta-predictor:
+    ACE 23,4\% (0,234); $CE_t$ 2.565; bound 2.382; bound/ACE $=10.172\times$;
+    bound chỉ chặn $CE_t$ ở 5,1\% nhiệm vụ. Với Hinge loss cho meta-predictor:
+    ACE 17,1\% (0,171); $CE_t$ 8,58; bound 18,06; bound/ACE $=106,6\times$;
+    bound chặn $CE_t$ ở 100\% nhiệm vụ nhưng không có ý nghĩa.
+    \textnormal{(\texttt{cok296ig})}}
+
+    \par\vspace{0.1ex}
+    {\footnotesize\itshape Quy ước: Khi được so sánh với ACE, $CE_t$ và bound thực ra là
+    $CE_t/m_t$ và bound$/m_t$ (đã chia cho số lượng mẫu).}
+
+    {\small
+    \textbf{Nghịch lý tự tin.} Trên syn1, ta chia các mẫu thành 10 decile theo
+    $|k_t|$ (độ tự tin của meta-predictor). Từ bin 1 (độ tự tin thấp nhất) đến
+    bin 10 (độ tự tin cao nhất): với squared loss cho meta-predictor ACE
+    $38,5\%\to22,8\%$ (thấp nhất 9,7\%) nhưng $CE_t$ $6,69\to21.537$
+    (\bad{gấp 3.219 lần}); với hinge loss chỉ $4,42\to42,73$. Ở decile tự tin
+    nhất, $CE_t$ khi sử dụng squared loss lớn hơn khi sử dụng hinge loss
+    \bad{504×} dù ACE xấp xỉ (22,8\% so với 22,3\%). Khi sử dụng squared loss cho
+    meta-predictor, $CE_t$ lớn khi $|k_t|$ lớn làm $e$ tăng, không phân biệt dấu,
+    điều này ngược lại với tính chất của ACE.}
+
+    \vspace{0.2ex}
+    \figimg[0.96]{e9_confidence.png}
+    \figcaption{\textbf{Hình 2.} Càng tự tin, ACE giảm nhưng $CE_t$ với meta loss
+    là squared bùng nổ, còn với hinge chỉ tăng nhẹ.
+    \textnormal{(\texttt{u92p6g1a})}}
+
+  \end{alertblock}
+
+  \vspace{0.03ex}
+  \begin{beamercolorbox}[wd=\linewidth,sep=0.20ex,center]{qrb}
+    {\small\bfseries BẢNG MÃ QR}\\[0.5ex]
+    \begin{tabular}{@{}c@{\hspace{0.15cm}}c@{\hspace{0.15cm}}c@{\hspace{0.15cm}}c@{\hspace{0.15cm}}c@{\hspace{0.15cm}}c@{\hspace{0.15cm}}c@{\hspace{0.15cm}}c@{}}
+      \qcell{\includegraphics[height=2.00cm]{figures/qr_cok296ig.png}} &
+      \qcell{\includegraphics[height=2.00cm]{figures/qr_u92p6g1a.png}} &
+      \qcell{\includegraphics[height=2.00cm]{figures/qr_8ck1efqk.png}} &
+      \qcell{\includegraphics[height=2.00cm]{figures/qr_iusep3fa.png}} &
+      \qcell{\includegraphics[height=2.00cm]{figures/qr_buac3l5g.png}} &
+      \qcell{\includegraphics[height=2.00cm]{figures/qr_project.png}} &
+      \qcell{\includegraphics[height=2.00cm]{figures/qr_github.png}} &
+      \qcell{\includegraphics[height=2.00cm]{figures/qr_paper.png}} \\[0.05ex]
+      \qcell{\scriptsize\ttfamily cok296ig} & \qcell{\scriptsize\ttfamily u92p6g1a} &
+      \qcell{\scriptsize\ttfamily 8ck1efqk} & \qcell{\scriptsize\ttfamily iusep3fa} &
+      \qcell{\scriptsize\ttfamily buac3l5g} & \qcell{\scriptsize\ttfamily project} &
+      \qcell{\scriptsize\ttfamily github} & \qcell{\scriptsize\ttfamily paper}
+    \end{tabular}
+  \end{beamercolorbox}
+
+\end{column}
+
+\separatorcolumn
+
+% ======================================================================
+% RIGHT COLUMN
+% ======================================================================
+\begin{column}{\colwidth}
+\linespread{1.10}\selectfont
+
+  \begin{alertblock}{03 · HẠN CHẾ 2 — CÁI GIÁ CỦA CHẾ ĐỘ ĐÚNG LÝ THUYẾT}
+
+    {\small
+    \textbf{Cái giá của từng giả thiết} Bốn giả thiết tác giả đặt ra để chứng
+    minh định lý 1 có cái giá khá đắt. Định lý gán cho $\lambda$ lớn hơn thực
+    nghiệm một khoảng, regularization mạnh kéo trọng số về 0, gây underfit.
+    Việc sử dụng meta loss là clipped squared loss khiến mọi sai số lớn hơn 1 bị
+    biến thành 1 nên việc học tham số $\beta$ bị mất thông tin về độ lớn sai số. Giới hạn
+    $\|w\|\le R$ làm hẹp không gian tham số, nếu nghiệm tối ưu nằm ngoài quả
+    cầu bán kính $R$ thì việc chiếu tạo ra approximation bias.
+    $\eta_i=1/(i\lambda)$ giảm dần, làm chậm việc thích nghi nhưng có hiệu quả
+    thực nghiệm.}
+
+    \vspace{0.2ex}
+    \figimg[0.96]{e10_attribution.png}
+    \figcaption{\textbf{Hình 3.} Cấu hình D là phiên bản thỏa toàn bộ giả
+    thiết, cấu hình F là phiên bản tái lập từ mục 6 của bài báo với meta loss
+    là hinge. Shapley: $\lambda$ +10,6; loss bị chặn +10,5; chiếu $R$ +5,8;
+    tốc độ học $\eta$ $-13,3$. \textnormal{(\texttt{8ck1efqk})}}
+
+    {\small
+    Thực nghiệm ở mục 6 của bài báo không thỏa các giả thiết vận hành của định
+    lý nhưng vẫn có kết quả tốt, chứng tỏ thuật toán hữu ích nhưng định lý không
+    lý giải cho sự thành công này. Các giả thiết là điều kiện đủ để bound đúng,
+    không phải điều kiện cần để ACE thấp.}
+
+    \vspace{0.2ex}
+    \figimg[0.96]{e10_tradeoff.png}
+    \figcaption{\textbf{Hình 4.} Chín cấu hình coverage 100\%: khi thiết lập
+    thỏa tất cả giả thiết, bound đạt 0,88 --- chặt nhất nhưng ACE đạt mức cao,
+    37\%. ACE thấp nhất đạt 20,1\%, khi đó, bound đạt 1,24 với thiết lập $\lambda$
+    và meta loss vi phạm giả thiết định lý. Không có cấu hình nào vừa thỏa đủ
+    bốn giả thiết vừa đạt ACE thấp hơn baseline.
+    \textnormal{(\texttt{8ck1efqk})}}
+
+  \end{alertblock}
+
+  \begin{exampleblock}{04 · BA ĐIỂM MẠNH}
+
+    \begin{enumerate}
+      \item {\small \textbf{Hiệu quả thực tế:} Trên syn1, với meta loss là hinge
+        và squared, AKLO lần lượt đạt 17,1\% và 23,4\% so với ITOL 37,5\%.
+        ITOL không dùng tri thức ở tác vụ cũ, do đó, khoảng cách này là bằng
+        chứng thực nghiệm cho lợi ích của việc dùng tri thức cũ ở tác vụ mới.
+        (\texttt{cok296ig})}
+      \item {\small \textbf{Ổn định:} Trên syn2 đối kháng, thiết lập với hinge
+        loss cho meta-predictor đạt 16,9\% so với ITOL 38,4\% nhờ vào cơ chế
+        trọng số mũ theo hiệu năng quá khứ, cộng với $\alpha$ giảm dần, cho phép
+        thuật toán giảm trọng số những mô hình cũ không còn phù hợp mà không cần
+        biết trước thứ tự nhiệm vụ. (\texttt{cok296ig})}
+      \item {\small \textbf{Tham số $\tau$ trực quan:} AKLOMS thêm tham số $\tau$ cho
+        phép đánh đổi giữa số lượng mô hình được sử dụng và độ chính xác. Người
+        dùng có thể chọn mức $\tau$ sao cho phù hợp với tài nguyên tính toán mà
+        không cần tinh chỉnh thuật toán. (\texttt{buac3l5g})}
+    \end{enumerate}
+
+    \vspace{0.1ex}
+    {\centering\footnotesize
+    \renewcommand{\arraystretch}{1.05}
+    \begin{tabular}{@{}l*{5}{r}@{}}
+      \toprule
+      $\tau$ & 0 & 10 & 30 & 70 & 100 \\
+      \midrule
+      Tập phủ & 98,0\% & 94,9\% & 83,6\% & 63,7\% & 50,9\% \\
+      ACE (hinge) & 17,1\% & 17,6\% & 19,0\% & 23,6\% & 27,1\% \\
+      \bottomrule
+    \end{tabular}\par}
+
+  \end{exampleblock}
+
+  \begin{block}{05 · HAI HƯỚNG ĐI}
+
+    \begin{enumerate}
+      \item {\small \textbf{Từ Y1 --- bound cho đúng đại lượng.} Định lý chặn
+        $CE_t$, không chặn ACE; chuỗi $CE_t\to C_t\to D_t\to ACE$ đứt ở
+        $CE_t\to C_t$. Ta cần bất đẳng thức nối $CE_t$ với $C_t$/ACE (có margin)
+        hoặc tối ưu trực tiếp final predictor để chặn ACE; nếu giữ $CE_t$, ta nên
+        báo cáo kèm $D_t$/ACE và bound khoảng cách $CE_t-D_t$. E9 đã có đủ
+        $CE_t$, $C_t$, $D_t$ và ACE để kiểm chứng. (\texttt{cok296ig})}
+      \item {\small \textbf{Từ Y2 --- giả thiết lỏng hơn.} Thiết lập thỏa bốn
+        giả thiết làm ACE tăng $23{,}4\to37{,}0\%$, thậm chí tới 48,5\% khi sử
+        dụng clipped squared cho meta loss. Ta cần learning rate không phụ thuộc
+        vào $m_t$, $R$ và $\lambda$ thích nghi, hàm loss phù hợp hoặc cách chặn hàm
+        loss mới. Kiểm chứng bằng E10, E10 horizon cho thấy $m_t$ 0,25×--4× chỉ
+        đổi ACE dưới 1,5\%. (\texttt{8ck1efqk}; \texttt{iusep3fa})}
+    \end{enumerate}
+
+  \end{block}
+
+  \begin{beamercolorbox}[wd=\linewidth,sep=0.85ex,rounded=false]{conclusionbox}
+    {\footnotesize
+    \textbf{Kết luận.} Giá trị thực nghiệm của AKLO không bị phủ nhận. Điều bị
+    phủ nhận là việc định lý giải thích cho sự thành công của thuật toán: định
+    lý chặn đại lượng khác, và giả thiết định lý đặt ra làm thuật toán kém hơn.
+    Cần một định lý khác cho đúng đại lượng được triển khai.}
+  \end{beamercolorbox}
+
+\end{column}
+
+\hspace*{0.017\paperwidth}
+\end{columns}
+
+\end{frame}
+
+\end{document}
+

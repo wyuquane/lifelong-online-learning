@@ -27,12 +27,37 @@ in [`docs/experiment_protocol.md`](docs/experiment_protocol.md).
 
 ### 0. Requirements
 
-- Python **3.10+** (tested on Python 3.12.6)
+- Python **3.10+** — required, see “Python version” below
+  (tested on Python 3.12.6)
 - About 10 MB of free disk for the real datasets
   (Landmine 2.8 MB, Spam 1.9 MB, London 0.9 MB)
 - Internet access for the first download; **no Kaggle account or API key is
   required**
 - W&B is optional. Every command works with `--no-wandb`.
+
+#### Python version
+
+**Python 3.10 or newer is required; Python 3.9 is not supported.**
+
+The minimum is enforced in two places:
+
+* `pyproject.toml` declares `requires-python = ">=3.10"`.
+* `requirements.txt` pins `scipy==1.14.1`, whose own metadata requires
+  Python `>=3.10`; a 3.9 environment fails at dependency install, before any
+  experiment can run.
+
+The code also uses modern `X | Y` type unions throughout the public API, and
+the reference environment is Python 3.12.6. The grading environment must
+therefore use Python **3.10 or newer**. Before running anything, verify the
+activated interpreter:
+
+```powershell
+python -c "import sys; assert sys.version_info >= (3, 10), sys.version; print(sys.version)"
+```
+
+If that command fails, recreate the virtual environment with a 3.10+ Python
+interpreter; do not downgrade the pinned dependencies or patch the source to
+run on 3.9.
 
 ### 1. Clone and install
 
@@ -138,7 +163,7 @@ python scripts/run.py --experiment e2_small_m --smoke --no-wandb --limit 2
 python -m pytest -q
 ```
 
-Expected: `97 passed`.
+Expected: `106 passed`.
 
 ### 5. Run the full reproduction
 
@@ -240,6 +265,26 @@ reserved for configurations. The experiment configs are expanded by
 runner is [`src/aklo/runner.py`](src/aklo/runner.py). The seed-0 links above
 are representative runs; the group link on each report cell opens all ten
 seeds.
+
+### Stage-2 experiment map (E9–E11)
+
+Stage 2 uses the same public W&B project and tags every aggregate run with
+`stage2`, the experiment family name, and `summary`. Each aggregate run
+stores one row per configuration × seed, so the numbers in the poster remain
+traceable even though the stage-2 runs are logged as family summaries rather
+than one W&B run per configuration. Exact command lines are in
+[`reports/critique/README.md`](reports/critique/README.md).
+
+| ID | Purpose | Script / config | W&B run | One-line finding |
+| --- | --- | --- | --- | --- |
+| E9 | Theorem 1 surrogate vs deployed ACE | `python scripts/run_critique.py e9` (syn1–syn4, seeds 0–9, 50 tasks) | [`cok296ig`](https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/cok296ig) | Hinge: bound 106.6× ACE and 18.1× the trivial bound. Squared: bound fails on 94.9% of syn1 tasks and is 10,172× ACE. |
+| E9-confidence | Confidence deciles | `python scripts/run_critique.py e9-confidence` (syn1/syn2, seeds 0–9) | [`u92p6g1a`](https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/u92p6g1a) | As meta confidence rises, ACE falls but squared `CE` rises 3,219× (hinge only 9.7×). |
+| E10-horizon | Assumed `m_t` sensitivity | `python scripts/run_critique.py e10-horizon` (syn1/syn3, seeds 0–4) | [`iusep3fa`](https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/iusep3fa) | `m_t` 0.25×–4× changes ACE by <1.5% on syn1 hinge and <2% on syn3 squared. |
+| E10-theorem | Theorem-faithful `R` sweep | `python scripts/run_critique.py e10-theorem` (syn1/syn3, seeds 0–9) | [`mjn3qvqt`](https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/mjn3qvqt) | Projection makes the bound valid, but ACE is 31–44% across `R=1..45`; larger `R` only loosens the bound. |
+| E10-factorial | Shapley + ablation A–F | `python scripts/run_critique.py e10-factorial` (syn1, seeds 0–9) | [`8ck1efqk`](https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/8ck1efqk) | Shapley: `lambda` +10.6, clipped loss +10.5, projection +5.8, `eta` schedule −13.3; full theorem 37.0% vs baseline 23.4%. |
+| E10-rsweep | `R` sweep with fixed `lambda` | `python scripts/run_critique.py e10-rsweep` (syn1, seeds 0–9) | [`zuhmrvf6`](https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/zuhmrvf6) | `R` 1→45 keeps ACE at 37.0–37.1% but raises bound/m from 0.88 to 13.27. |
+| E11-cover | Cover, restarts, Corollary 1.2 | `python scripts/run_critique.py e11` (syn1/syn2, seeds 0–4) | [`buac3l5g`](https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/buac3l5g) | Cover is 98.0% at `tau <= 1` and 50.9% at `tau=100`, while ACE rises 17.1→27.1%; C1.2 is 2.1–2.3× looser than T1. |
+| E11-timing | Cover-check cost | `python scripts/run_critique.py e11 --timing` (syn1/syn2, seeds 0–4) | [`ixaxyrh8`](https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/ixaxyrh8) | `tau > 0` is 1.4–1.8× slower than `tau=0` even when the cover halves. |
 
 ## Main results
 
@@ -447,7 +492,9 @@ docs/
   wandb.md                   # tracking guide
   theory_checks.md           # Theorem 1 / Corollaries 1.1-1.2 checks
 reports/                     # generated report.md, figures, theory checks
+  critique/                  # stage-2 analysis, results, figures, run manifest
 results/                     # generated JSON (git-ignored)
+poster/                      # A2 poster source, figures, single-slide PPTX
 scripts/
   run.py                     # one experiment
   run_matrix.py              # several experiments
@@ -457,6 +504,10 @@ scripts/
   run_theory_checks.ps1      # reproducible theory-check matrix
   prepare_data.py            # Kaggle download + checksum validation
   check_docstrings.py        # docstring coverage check
+  run_critique.py            # E9-E11 stage-2 diagnostics
+  run_critique_all.ps1       # stage-2 experiment matrix
+  make_critique_report.py    # stage-2 tables and figures
+  log_critique_to_wandb.py   # stage-2 aggregate W&B runs
 src/aklo/
   data/                      # loaders and deterministic stream shuffling
   models/                    # AKLO, AKLOMS, baselines, meta hypothesis
@@ -464,7 +515,8 @@ src/aklo/
   runner.py                  # online loop, metrics, JSON/W&B logging
   report.py                  # tables and figures
   theory.py                  # theory instrumentation and analysis
-tests/                       # 97 unit tests
+  critique.py                # stage-2 diagnostics and bound decomposition
+tests/                       # 106 unit tests
 ```
 
 ## Theory checks
@@ -590,10 +642,34 @@ poster focuses on **Y1** (the theorem bounds a surrogate, not the reported
 ACE) and **Y2** (the theorem-faithful regime costs accuracy); the poster
 figures are `e9_scale_syn1.png`, `e9_confidence.png`, `e9_anatomy.png`,
 `e10_attribution.png`, `e10_tradeoff.png` and `e10_rsweep.png`; the standalone
-Shapley and ablation versions are kept as appendix figures. Eight aggregate
-runs were synced to the project's W&B server; the local offline copies remain
-under `wandb/offline-run-*`. The stage-2 code, analysis and figures are
-committed on this branch.
+Shapley and ablation versions are kept as appendix figures. The poster itself
+is [`poster/A2_poster.pptx`](poster/A2_poster.pptx) (one A2-portrait slide);
+its editable source is [`poster/poster.tex`](poster/poster.tex) and
+[`poster/POSTER.md`](poster/POSTER.md). Eight aggregate runs were synced to
+the project's W&B server; the local offline copies remain under
+`wandb/offline-run-*`. The stage-2 code, analysis, figures and poster source
+are on `empirical-demonstration`; commit any remaining files and merge that
+branch into the default branch before submission.
+
+### Y3 (proven, not on the poster)
+
+The poster can carry only two weaknesses, so the third proven weakness is
+documented here next to its evidence. **Y3: AKLOMS does not compress the
+knowledge base in its useful regime.** On syn1 (50 tasks, 5 seeds), the cover
+contains 98.0% of the knowledge base at `tau <= 1`, 94.9% at `tau=10`, 83.6%
+at `tau=30`, 63.7% at `tau=70` and 50.9% at `tau=100`; over the same sweep,
+ACE (hinge) rises from 17.1% to 27.1%. The Corollary 1.2 bound is 6.05–6.44×
+`CE` at `tau=0.1–1`, while Theorem 1 is 2.81–2.92× `CE`, so C1.2 is 2.1–2.3×
+looser. With squared loss at `tau=100`, 45.7% of model pairs are close in
+prediction space but far in loss space. Finally, `tau > 0` is 1.4–1.8× slower
+than `tau=0` because the cover check still scans the full knowledge base.
+Evidence: W&B [`buac3l5g`](https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/buac3l5g)
+(cover, restarts, C1.2) and
+[`ixaxyrh8`](https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/ixaxyrh8)
+(timing); full argument in
+[`reports/critique/phan-tich-va-phe-binh.md`](reports/critique/phan-tich-va-phe-binh.md)
+§4.3 and §5.3, numbers in
+[`reports/critique/results.md`](reports/critique/results.md) §E11.
 
 ## Citation
 

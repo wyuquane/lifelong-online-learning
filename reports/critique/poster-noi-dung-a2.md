@@ -63,6 +63,7 @@ Thực nghiệm ở mục 6 của bài báo không thỏa các giả thuyết v�
 1. **Hiệu quả thực tế:** Trên syn1, với meta loss là hinge và squared, AKLO lần lượt đạt 17,1% và 23,4% so với ITOL 37,5%. ITOL không dùng tri thức ở tác vụ cũ, do đó, khoảng cách này là bằng chứng thực nghiệm cho lợi ích của việc dùng tri thức cũ ở tác vụ mới.  (`cok296ig`).
 2. **Ổn định:** Trên syn2 đối kháng, thiết lập với hinge loss cho meta-predictor đạt 16,9% so với ITOL 38,4% nhờ vào cơ chế trọng số mũ theo hiệu năng quá khứ, cộng với α giảm dần, cho phép thuật toán giảm trọng số những mô hình cũ không còn phù hợp mà không cần biết trước thứ tự nhiệm vụ (`cok296ig`).
 3. **Tham số tau trục quan:** AKLOMS thêm tham số tau cho phép đánh đổi giữa số lượng mô hình được sử dụng và độ chính xác. Người dùng có thể chọn mức tau sao cho phù hợp với tài nguyên tính toán mà không cần tinh chỉnh thuật toán. (`buac3l5g`).
+
 | $\tau$ | 0 | 10 | 30 | 70 | 100 |
 |---|---:|---:|---:|---:|---:|
 | Tập phủ | 98,0% | 94,9% | 83,6% | 63,7% | 50,9% |
@@ -71,7 +72,7 @@ Thực nghiệm ở mục 6 của bài báo không thỏa các giả thuyết v�
 ### HAI HƯỚNG ĐI
 
 1. **Từ Y1 - bound cho đúng đại lượng.** Định lý chặn $CE_t$, không chặn ACE; chuỗi $CE_t\to C_t\to D_t\to ACE$ đứt ở $CE_t\to C_t$. Ta cần bất đẳng thức nối $CE_t$ với $C_t$/ACE (có margin) hoặc tối ưu trực tiếp final predictor để chặn ACE; nếu giữ $CE_t$, ta nên báo cáo kèm $D_t$/ACE và bound khoảng cách CE_t - D_t. E9 đã có đủ CE_t, C_t, D_t và ACE để kiểm chứng.
-2. **Từ Y2 - giả thiết lỏng hơn.** Thiết lập thỏa bốn giả thiết làm ACE tăng $23{,}4\to37{,}0\%$, thậm chí tới 48,5% khi sử dụng clipped square cho meta loss. Ta cần learning rate không phụ thuộc vào m_t, $R$ và lambda thích nghi, hàm loss phù hợp hoặc cách chặn hàm loss mới. Kiểm chứng bằng E10, E10 horizon cho thấy $m_t$ 0,25×–4× chỉ đổi ACE dưới 1,5%.
+2. **Từ Y2 - giả thiết lỏng hơn.** Thiết lập thỏa bốn giả thiết làm ACE tăng $23{,}4\to37{,}0\%$, thậm chí tới 48,5% khi sử dụng clipped square cho meta loss. Ta cần learning rate không phụ thuộc vào m_t, $R$ và lambda thích nghi, hàm loss phù hợp hoặc cách chặn hàm loss mới. Kiểm chứng bằng E10, E10 horizon cho thấy $m_t$ 0,25×–4× chỉ đổi ACE dưới 1,5% (`8ck1efqk`; `iusep3fa`).
 
 
 
@@ -81,10 +82,16 @@ Thực nghiệm ở mục 6 của bài báo không thỏa các giả thuyết v�
 
 ## 2. Bảng QR và run
 
-| Hình | Run | URL |
+Mỗi run chỉ có một QR; trên poster bảng QR chỉ hiện ID, không hiện chú thích.
+Bảng dưới đây giữ mapping để tra cứu.
+
+| Run / link | Dùng cho | URL |
 | --- | --- | --- |
-| Hình 1 | `cok296ig` | `https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/cok296ig` |
-| Hình 2 | `u92p6g1a` | `https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/u92p6g1a` |
-| Hình 3 | `8ck1efqk` | `https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/8ck1efqk` |
-| Hình 4 | `8ck1efqk` | `https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/8ck1efqk` |
-| Điểm mạnh 3 | `buac3l5g` | `https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/buac3l5g` |
+| `cok296ig` | Hình 1 · Điểm mạnh 1–2 · Hướng đi 1 — E9 surrogate | `https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/cok296ig` |
+| `u92p6g1a` | Hình 2 — E9 confidence | `https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/u92p6g1a` |
+| `8ck1efqk` | Hình 3–4 · Hướng đi 2 — E10 factorial | `https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/8ck1efqk` |
+| `iusep3fa` | Hướng đi 2 — E10 horizon | `https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/iusep3fa` |
+| `buac3l5g` | Điểm mạnh 3 — E11 cover | `https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning/runs/buac3l5g` |
+| `project` | W&B project | `https://forge.coreweave.com/wandb/AI-Athena-Lab/AKLO-lifelong-online-learning` |
+| `github` | GitHub repository | `https://github.com/wyuquane/lifelong-online-learning` |
+| `paper` | Paper DOI | `https://doi.org/10.1145/3563947` |

@@ -24,6 +24,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
+from matplotlib.ticker import FuncFormatter  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -32,6 +33,45 @@ OUTPUT = ROOT / "reports" / "critique"
 FIGURES = OUTPUT / "figures"
 
 from aklo.critique import shapley_values  # noqa: E402
+
+
+def _vn_number(value: float, decimals: int = 0) -> str:
+    """Format a number with a decimal comma and dot thousands separators."""
+    text = f"{value:,.{decimals}f}"
+    return text.replace(",", "\x00").replace(".", ",").replace("\x00", ".")
+
+
+def _vn_signed(value: float, decimals: int = 1) -> str:
+    """Format a signed number with Vietnamese separators."""
+    text = f"{value:+,.{decimals}f}"
+    return text.replace(",", "\x00").replace(".", ",").replace("\x00", ".")
+
+
+def _format_log_tick(value: float, _position: int | None = None) -> str:
+    """Format one logarithmic tick with Vietnamese separators."""
+    if value == 0:
+        return "0"
+    magnitude = abs(value)
+    if magnitude >= 1:
+        decimals = 0
+    elif magnitude >= 0.1:
+        decimals = 1
+    elif magnitude >= 0.01:
+        decimals = 2
+    else:
+        decimals = max(3, int(math.ceil(-math.log10(magnitude))))
+    return _vn_number(value, decimals)
+
+
+def _vn_ticks(decimals: int) -> FuncFormatter:
+    """Return a Vietnamese-separator formatter for linear ticks."""
+    return FuncFormatter(lambda value, _position: _vn_number(value, decimals))
+
+
+def _vn_log_ticks() -> FuncFormatter:
+    """Return a Vietnamese-separator formatter for logarithmic ticks."""
+    return FuncFormatter(_format_log_tick)
+
 
 for _stream in (sys.stdout, sys.stderr):
     _reconfigure = getattr(_stream, "reconfigure", None)
@@ -206,6 +246,7 @@ def figure_e9(frame: pd.DataFrame) -> list[Path]:
             values = part[column].to_numpy(dtype=float)
             axis.bar(x + offset * width, values, width=width, color=color, label=label)
         axis.set_yscale("log")
+        axis.yaxis.set_major_formatter(_vn_log_ticks())
         axis.set_xticks(x)
         axis.set_xticklabels(labels, rotation=0)
         axis.set_title(dataset)
@@ -267,11 +308,11 @@ def figure_e9_scale_syn1(frame: pd.DataFrame) -> list[Path]:
         for bar in bars:
             height = float(bar.get_height())
             if label == "ACE":
-                text = f"{height * 100.0:.1f}%".replace(".", ",")
+                text = f"{_vn_number(height * 100.0, 1)}%"
             elif height >= 100:
-                text = f"{height:,.0f}".replace(",", ".")
+                text = _vn_number(height, 0)
             else:
-                text = f"{height:.1f}".replace(".", ",")
+                text = _vn_number(height, 1)
             axis.text(
                 bar.get_x() + bar.get_width() / 2.0,
                 height * 1.08,
@@ -281,6 +322,7 @@ def figure_e9_scale_syn1(frame: pd.DataFrame) -> list[Path]:
                 fontsize=7.5,
             )
     axis.set_yscale("log")
+    axis.yaxis.set_major_formatter(_vn_log_ticks())
     axis.set_xticks(x)
     axis.set_xticklabels(
         ["Hinge" if loss == "hinge" else "Bình phương" for loss in grouped.index],
@@ -344,6 +386,8 @@ def figure_e9_scatter(frame: pd.DataFrame) -> list[Path]:
         axis.set_xlabel("per-task ACE (fraction)")
         axis.set_ylabel("per-task theorem surrogate")
         axis.set_yscale("log")
+        axis.xaxis.set_major_formatter(_vn_ticks(2))
+        axis.yaxis.set_major_formatter(_vn_log_ticks())
         axis.set_title(f"meta loss: {arm}")
         axis.grid(alpha=0.25)
         if len(xs) >= 3:
@@ -351,7 +395,7 @@ def figure_e9_scatter(frame: pd.DataFrame) -> list[Path]:
             axis.text(
                 0.03,
                 0.95,
-                f"Spearman ρ = {rho:.2f}",
+                f"Spearman ρ = {_vn_number(rho, 2)}",
                 transform=axis.transAxes,
                 va="top",
             )
@@ -427,10 +471,12 @@ def figure_e9_confidence(frame: pd.DataFrame) -> list[Path]:
     axes[0].set_xlabel("decile độ tự tin của siêu dự báo (1 = thấp nhất)")
     axes[0].set_ylabel("ACE (%)")
     axes[0].set_title("ACE: giảm trên syn1, phẳng trên syn2 đối kháng")
+    axes[0].yaxis.set_major_formatter(_vn_ticks(0))
     axes[0].grid(alpha=0.25)
     axes[1].set_xlabel("decile độ tự tin của siêu dự báo (1 = thấp nhất)")
     axes[1].set_ylabel("CE trung bình (thang log)")
     axes[1].set_yscale("log")
+    axes[1].yaxis.set_major_formatter(_vn_log_ticks())
     axes[1].set_title("CE: bình phương bùng nổ, hinge tăng nhẹ")
     axes[1].grid(alpha=0.25)
     handles, labels = axes[0].get_legend_handles_labels()
@@ -576,11 +622,12 @@ def figure_e9_anatomy(frame: pd.DataFrame) -> list[Path]:
         axes[0].text(
             101.0,
             index,
-            f"expert {shares['expert'].iloc[index] * 100:.2f}%",
+            f"expert {_vn_number(shares['expert'].iloc[index] * 100, 2)}%",
             va="center",
             fontsize=8,
         )
     axes[0].set_xlim(0, 135)
+    axes[0].xaxis.set_major_formatter(_vn_ticks(0))
     axes[0].set_xlabel("tỉ lệ phần trăm của bound")
     axes[0].set_title("Thành phần bound")
     axes[0].grid(axis="x", alpha=0.25)
@@ -604,6 +651,7 @@ def figure_e9_anatomy(frame: pd.DataFrame) -> list[Path]:
             label=label,
         )
     axes[1].set_yscale("log")
+    axes[1].yaxis.set_major_formatter(_vn_log_ticks())
     axes[1].set_xticks(x)
     axes[1].set_xticklabels(labels, rotation=20, ha="right")
     axes[1].set_ylabel("giá trị mỗi mẫu (log)")
@@ -709,6 +757,7 @@ def figure_e10_shapley(frame: pd.DataFrame) -> list[Path]:
     axis.set_xticks(x)
     axis.set_xticklabels([labels[factor] for factor in factors])
     axis.set_ylabel("Đóng góp vào ACE (điểm %)")
+    axis.yaxis.set_major_formatter(_vn_ticks(0))
     axis.set_title(
         "Shapley: mỗi giả thiết cộng thêm bao nhiêu điểm ACE (syn1)"
     )
@@ -717,7 +766,7 @@ def figure_e10_shapley(frame: pd.DataFrame) -> list[Path]:
         axis.text(
             index + 0.43,
             value,
-            f"{value:+.1f}",
+            _vn_signed(value, 1),
             ha="left",
             va="center",
             fontsize=9,
@@ -726,8 +775,8 @@ def figure_e10_shapley(frame: pd.DataFrame) -> list[Path]:
     axis.text(
         0.02,
         0.95,
-        f"Baseline {baseline:.1f}% → theorem {full:.1f}%\n"
-        f"Tổng 4 Shapley = {full - baseline:+.1f} điểm",
+        f"Baseline {_vn_number(baseline, 1)}% → theorem {_vn_number(full, 1)}%\n"
+        f"Tổng 4 Shapley = {_vn_signed(full - baseline, 1)} điểm",
         transform=axis.transAxes,
         va="top",
         fontsize=8,
@@ -746,8 +795,8 @@ def figure_e10_shapley(frame: pd.DataFrame) -> list[Path]:
             0.98,
             0.05,
             "Hinge vs squared (đối chứng):\n"
-            f"η hằng: {constant:+.1f} điểm\n"
-            f"η giãn: {decay:+.1f} điểm",
+            f"η hằng: {_vn_signed(constant, 1)} điểm\n"
+            f"η giãn: {_vn_signed(decay, 1)} điểm",
             transform=axis.transAxes,
             ha="right",
             va="bottom",
@@ -832,7 +881,7 @@ def figure_e10_tradeoff(factorial: pd.DataFrame) -> list[Path]:
         axis_ace.text(
             float(row.ace) * 100.0 + 0.5,
             y,
-            f"{float(row.ace) * 100.0:.1f}",
+            _vn_number(float(row.ace) * 100.0, 1),
             va="center",
             fontsize=7,
             color="#4a5568",
@@ -840,7 +889,7 @@ def figure_e10_tradeoff(factorial: pd.DataFrame) -> list[Path]:
         axis_bound.text(
             float(row.bound) + 0.025,
             y,
-            f"{float(row.bound):.2f}",
+            _vn_number(float(row.bound), 2),
             va="center",
             fontsize=7,
             color="#4a5568",
@@ -865,7 +914,7 @@ def figure_e10_tradeoff(factorial: pd.DataFrame) -> list[Path]:
         axis_ace.text(
             float(base_row["ace"]) * 100.0 + 0.5,
             -1.0,
-            f"{float(base_row['ace']) * 100.0:.1f}",
+            _vn_number(float(base_row["ace"]) * 100.0, 1),
             va="center",
             fontsize=7,
             color="#c53030",
@@ -873,7 +922,7 @@ def figure_e10_tradeoff(factorial: pd.DataFrame) -> list[Path]:
         axis_bound.text(
             1.355,
             -1.0,
-            "2.369\n(ngoài trục)",
+            f"{_vn_number(float(base_row['bound']), 0)}\n(ngoài trục)",
             ha="right",
             va="center",
             fontsize=7,
@@ -891,10 +940,12 @@ def figure_e10_tradeoff(factorial: pd.DataFrame) -> list[Path]:
 
     axis_ace.set_xlim(20.0, 40.0)
     axis_ace.set_xticks([20, 25, 30, 35])
+    axis_ace.xaxis.set_major_formatter(_vn_ticks(0))
     axis_ace.set_xlabel("ACE (%)")
     axis_ace.set_title("Sai số thật")
     axis_bound.set_xlim(0.84, 1.36)
     axis_bound.set_xticks([0.9, 1.0, 1.1, 1.2, 1.3])
+    axis_bound.xaxis.set_major_formatter(_vn_ticks(1))
     axis_bound.set_xlabel("bound / mẫu (thấp hơn = chặt hơn)")
     axis_bound.set_title("Độ chặt của bound")
 
@@ -960,12 +1011,13 @@ def figure_e10_rsweep(rsweep: pd.DataFrame) -> list[Path]:
         axis_ace.text(
             xi,
             value + 0.12,
-            f"{value:.1f}",
+            _vn_number(value, 1),
             ha="center",
             fontsize=7,
             color="#2b6cb0",
         )
     axis_ace.set_ylim(35.5, 38.3)
+    axis_ace.yaxis.set_major_formatter(_vn_ticks(1))
     axis_ace.set_ylabel("ACE (%)")
     axis_ace.set_title("ACE gần như không đổi (Δ < 0,25 điểm)")
     axis_ace.grid(alpha=0.25)
@@ -990,12 +1042,13 @@ def figure_e10_rsweep(rsweep: pd.DataFrame) -> list[Path]:
         axis_bound.text(
             xi,
             value + 0.35,
-            f"{value:.2f}",
+            _vn_number(value, 2),
             ha="center",
             fontsize=7,
             color="#c53030",
         )
     axis_bound.set_ylim(0.0, 14.8)
+    axis_bound.yaxis.set_major_formatter(_vn_ticks(1))
     axis_bound.set_ylabel("bound / mẫu")
     axis_bound.set_title("Bound tăng ~15× (0,88 → 13,27)")
     axis_bound.grid(alpha=0.25)
@@ -1032,11 +1085,13 @@ def figure_e10_radius(frame: pd.DataFrame) -> list[Path]:
         axis.plot(part["extra_R"], part["ace"] * scale, marker="o", color="#2b6cb0", label="ACE")
         axis.set_xlabel("projection radius R")
         axis.set_ylabel("ACE (%)" if scale == 100.0 else "ACE", color="#2b6cb0")
+        axis.yaxis.set_major_formatter(_vn_ticks(1))
         axis.grid(alpha=0.25)
         twin = axis.twinx()
         twin.plot(part["extra_R"], part["bound"], marker="s", color="#c53030", label="bound / m")
         twin.set_ylabel("theorem bound per sample", color="#c53030")
         twin.set_yscale("log")
+        twin.yaxis.set_major_formatter(_vn_log_ticks())
         axis.set_title(dataset)
     fig.suptitle("Theorem-faithful schedule: accuracy and bound cannot be improved together", y=1.02)
     paths.append(_save_figure("e10_radius.png"))
@@ -1097,11 +1152,12 @@ def figure_e10_ablation(factorial: pd.DataFrame) -> list[Path]:
     )
     axis.set_yticks(y)
     axis.set_yticklabels(table["label"], fontsize=8.5)
+    axis.xaxis.set_major_formatter(_vn_ticks(0))
     axis.set_xlabel("ACE (%)")
     axis.set_title("Ablation A–F trên syn1 (10 seeds)")
     axis.grid(axis="x", alpha=0.25)
     for yi, value in zip(y, table["ace"] * 100.0):
-        axis.text(value + 0.4, yi, f"{value:.1f}", va="center", fontsize=8)
+        axis.text(value + 0.4, yi, _vn_number(value, 1), va="center", fontsize=8)
     paths.append(_save_figure("e10_ablation.png"))
     return paths
 
@@ -1140,13 +1196,14 @@ def figure_e10_attribution(factorial: pd.DataFrame) -> list[Path]:
     axis_shapley.set_xticks(x)
     axis_shapley.set_xticklabels([factor_labels[factor] for factor in factors])
     axis_shapley.set_ylabel("Đóng góp vào ACE (điểm %)")
+    axis_shapley.yaxis.set_major_formatter(_vn_ticks(0))
     axis_shapley.set_title("Shapley: giả thiết nào đóng góp bao nhiêu")
     axis_shapley.grid(axis="y", alpha=0.25)
     for index, value in enumerate(means):
         axis_shapley.text(
             index + 0.43,
             value,
-            f"{value:+.1f}",
+            _vn_signed(value, 1),
             ha="left",
             va="center",
             fontsize=8,
@@ -1155,7 +1212,8 @@ def figure_e10_attribution(factorial: pd.DataFrame) -> list[Path]:
     axis_shapley.text(
         0.02,
         0.05,
-        f"A→D: {baseline:.1f}% → {full:.1f}% (+{full - baseline:.1f})",
+        f"A→D: {_vn_number(baseline, 1)}% → {_vn_number(full, 1)}% "
+        f"({_vn_signed(full - baseline, 1)})",
         transform=axis_shapley.transAxes,
         va="bottom",
         fontsize=8,
@@ -1175,11 +1233,12 @@ def figure_e10_attribution(factorial: pd.DataFrame) -> list[Path]:
     )
     axis_ablation.set_yticks(y)
     axis_ablation.set_yticklabels(ablation["label"], fontsize=8)
+    axis_ablation.xaxis.set_major_formatter(_vn_ticks(0))
     axis_ablation.set_xlabel("ACE (%)")
     axis_ablation.set_title("Ablation: ACE tuyệt đối A–F (F ngoài Shapley)")
     axis_ablation.grid(axis="x", alpha=0.25)
     for yi, value in zip(y, ablation["ace"] * 100.0):
-        axis_ablation.text(value + 0.4, yi, f"{value:.1f}", va="center", fontsize=7.5)
+        axis_ablation.text(value + 0.4, yi, _vn_number(value, 1), va="center", fontsize=7.5)
     for yi, row in zip(y, ablation.itertuples()):
         if row.label.startswith("F."):
             axis_ablation.text(
@@ -1247,6 +1306,8 @@ def figure_e11_cover(frame: pd.DataFrame) -> list[Path]:
                 label=f"ACE, {meta_loss}",
             )
         axis.set_xscale("symlog", linthresh=0.01)
+        axis.xaxis.set_major_formatter(_vn_log_ticks())
+        axis.yaxis.set_major_formatter(_vn_ticks(0))
         axis.set_xlabel("tau")
         axis.set_ylabel("percent")
         axis.set_title(dataset)
@@ -1270,6 +1331,8 @@ def figure_e11_time(frame: pd.DataFrame) -> list[Path]:
         part = grouped[grouped["dataset"] == dataset].sort_values("extra_tau")
         axis.plot(part["extra_tau"], part["time"], marker="o", color="#2b6cb0")
         axis.set_xscale("symlog", linthresh=0.01)
+        axis.xaxis.set_major_formatter(_vn_log_ticks())
+        axis.yaxis.set_major_formatter(_vn_ticks(3))
         axis.set_xlabel("tau")
         axis.set_ylabel("seconds per task")
         axis.set_title(dataset)

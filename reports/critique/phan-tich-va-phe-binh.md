@@ -625,7 +625,7 @@ Hướng này có thể kiểm chứng bằng E11: thay `cover_mismatch` hiện 
 - Thư mục `wandb/offline-run-*` chứa metadata, metric và bảng run-level; bản offline vẫn được giữ sau khi sync.
 - `results/critique/<experiment>/<run>.json` là bản ghi chính, chứa cấu hình, summary và per-task records.
 - Danh sách mã run, thư mục offline và URL W&B cho tám họ thực nghiệm nằm ở `reports/critique/wandb_runs.json`.
-- Không có commit nào được tạo trong quá trình làm giai đoạn 2; mọi thay đổi chỉ nằm trong working tree.
+- Các thay đổi giai đoạn 2 nằm trên branch `empirical-demonstration`; commit và merge vào default branch trước khi nộp.
 
 ### 6.4. Mã và kiểm thử
 

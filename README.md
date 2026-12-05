@@ -647,9 +647,9 @@ is [`poster/A2_poster.pptx`](poster/A2_poster.pptx) (one A2-portrait slide);
 its editable source is [`poster/poster.tex`](poster/poster.tex) and
 [`poster/POSTER.md`](poster/POSTER.md). Eight aggregate runs were synced to
 the project's W&B server; the local offline copies remain under
-`wandb/offline-run-*`. The stage-2 code, analysis, figures and poster source
-are on `empirical-demonstration`; commit any remaining files and merge that
-branch into the default branch before submission.
+`wandb/offline-run-*`. The stage-2 code, analysis, figures and poster are
+merged on `main`, the default branch; no further merge is required before
+submission.
 
 ### Y3 (proven, not on the poster)
 

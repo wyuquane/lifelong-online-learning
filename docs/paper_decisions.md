@@ -210,8 +210,8 @@ failures:
 
 ## 8. Repository and W&B conventions
 
-* Branch: `empirical-demonstration` (phase 2); the phase-1 reproduction is
-  preserved on `repro/aklo`; `main` is not used for development.
+* Branch: `main` is the submission branch and contains both phases; the
+  phase-1 reproduction is preserved on `repro/aklo`.
 * W&B project: `AKLO-lifelong-online-learning`, entity `AI-Athena-Lab`,
   online mode, no artifacts.
 * Every run logs its config, per-task metrics, sample-level running ACE, and

@@ -85,5 +85,5 @@ python scripts/log_critique_to_wandb.py
   Run `ycia1fd0` bị lỗi transaction log đã được thay bằng `5v3a7zdi` và
   thư mục local lỗi đã được xóa.
 - Thư mục `wandb/offline-run-*` vẫn giữ bản gốc sau khi sync.
-- Các thay đổi giai đoạn 2 nằm trên branch `empirical-demonstration`; commit
-  và merge vào default branch trước khi nộp.
+- Giai đoạn 2 đã được merge vào `main`; branch `empirical-demonstration` được
+  giữ làm lịch sử.
